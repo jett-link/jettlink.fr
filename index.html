@@ -1388,6 +1388,27 @@ html{scroll-padding-top:98px}
       });
     }catch{}
   }
+  // Preserve the in-progress declaration across passwordless email-link login.
+  const PURCHASE_DRAFT_KEY='jett-purchase-draft';
+  const purchaseForm=$('purchase-declaration-form');
+  const purchaseFields=['purchase-seller','purchase-item','purchase-category','purchase-size','purchase-quantity','purchase-notes'];
+  function savePurchaseDraft(){
+    if(!purchaseForm)return;
+    const values={};
+    purchaseFields.forEach(id=>{const el=$(id);if(el)values[id]=el.value;});
+    try{localStorage.setItem(PURCHASE_DRAFT_KEY,JSON.stringify(values));}catch{}
+  }
+  function restorePurchaseDraft(){
+    try{
+      const values=JSON.parse(localStorage.getItem(PURCHASE_DRAFT_KEY)||'null');
+      if(!values)return;
+      purchaseFields.forEach(id=>{const el=$(id);if(el&&typeof values[id]==='string')el.value=values[id];});
+      $('purchase-feedback').textContent='Votre déclaration a été conservée. Joignez à nouveau votre facture avant de l’enregistrer.';
+    }catch{}
+  }
+  purchaseForm?.addEventListener('input',savePurchaseDraft);
+  purchaseForm?.addEventListener('change',savePurchaseDraft);
+  restorePurchaseDraft();
   $('purchase-declaration-form')?.addEventListener('submit',async e=>{
     e.preventDefault();const form=e.currentTarget,btn=$('purchase-submit'),msg=$('purchase-feedback');
     if(!current?.email){msg.textContent='Connectez-vous à votre espace client pour déclarer vos achats.';return;}
@@ -1412,7 +1433,7 @@ html{scroll-padding-top:98px}
         if(!upload.ok)throw Error('Impossible de transmettre la facture. Réessayez ou reconnectez-vous.');
         payload.invoice_path=path;
       }
-      const r=await fetch(SB_URL+'/rest/v1/purchase_declarations',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY,...(accessToken?{Authorization:'Bearer '+accessToken}:{}),Prefer:'return=minimal'},body:JSON.stringify(payload)});if(!r.ok)throw Error('Enregistrement impossible. Vérifiez les champs puis réessayez.');try{const key='jett-purchases-'+current.email,rows=JSON.parse(localStorage.getItem(key)||'[]');rows.unshift({...payload,created_at:new Date().toISOString()});localStorage.setItem(key,JSON.stringify(rows.slice(0,100)));}catch{}form.reset();$('purchase-quantity').value='1';msg.textContent='Déclaration enregistrée.';loadPurchaseDeclarations(current.email);}catch(err){msg.textContent=err.message||t('generic');}finally{btn.disabled=false;}
+      const r=await fetch(SB_URL+'/rest/v1/purchase_declarations',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY,...(accessToken?{Authorization:'Bearer '+accessToken}:{}),Prefer:'return=minimal'},body:JSON.stringify(payload)});if(!r.ok)throw Error('Enregistrement impossible. Vérifiez les champs puis réessayez.');try{const key='jett-purchases-'+current.email,rows=JSON.parse(localStorage.getItem(key)||'[]');rows.unshift({...payload,created_at:new Date().toISOString()});localStorage.setItem(key,JSON.stringify(rows.slice(0,100)));}catch{}form.reset();try{localStorage.removeItem(PURCHASE_DRAFT_KEY);}catch{}$('purchase-quantity').value='1';msg.textContent='Déclaration enregistrée.';loadPurchaseDeclarations(current.email);}catch(err){msg.textContent=err.message||t('generic');}finally{btn.disabled=false;}
   });
   const AUTH_KEY='jett-auth-session';
   const authHeaders={'Content-Type':'application/json','apikey':SB_KEY};
@@ -1445,7 +1466,7 @@ html{scroll-padding-top:98px}
       const data={access_token:params.get('access_token'),refresh_token:params.get('refresh_token'),expires_in:Number(params.get('expires_in')||3600)};
       try{data.user=await authCall('user',null,'GET',data.access_token);saveSession(data);message('Adresse e-mail vérifiée. Vous êtes connecté.','ok');}
       catch{message('Lien de connexion invalide ou expiré.','error');}
-      history.replaceState(null,'',location.pathname+location.search+'#inscription');return;
+      const returning=new URLSearchParams(location.search).get('jett_return')==='purchases';const cleanSearch=new URLSearchParams(location.search);cleanSearch.delete('jett_return');history.replaceState(null,'',location.pathname+(cleanSearch.size?'?'+cleanSearch:'')+(returning?'#calculator-purchase-declaration':'#inscription'));if(returning){restorePurchaseDraft();$('calculator-purchase-declaration')?.scrollIntoView();}return;
     }
     try{
       const stored=JSON.parse(localStorage.getItem(AUTH_KEY)||'null');
@@ -1490,7 +1511,7 @@ html{scroll-padding-top:98px}
     if(!validEmail(email)){message('Saisissez une adresse e-mail valide.','error');return;}
     const btn=$('account-login-submit');btn.disabled=true;message('Envoi du lien sécurisé…');
     try{
-      await authCall('otp?redirect_to='+encodeURIComponent('https://jett-link.fr/'),{email,create_user:false});
+      savePurchaseDraft();const returnUrl=new URL('/',location.origin);returnUrl.searchParams.set('jett_return','purchases');await authCall('otp?redirect_to='+encodeURIComponent(returnUrl.href),{email,create_user:false});
       message('Si ce compte existe, un lien de connexion vient d’être envoyé à cette adresse.','ok');
     }catch(err){message(err.message||'Envoi impossible.','error');}
     finally{btn.disabled=false;}
