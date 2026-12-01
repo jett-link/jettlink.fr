@@ -1469,7 +1469,7 @@ html{scroll-padding-top:98px}
       const data={access_token:params.get('access_token'),refresh_token:params.get('refresh_token'),expires_in:Number(params.get('expires_in')||3600)};
       try{data.user=await authCall('user',null,'GET',data.access_token);saveSession(data);message('Adresse e-mail vérifiée. Vous êtes connecté.','ok');}
       catch{message('Lien de connexion invalide ou expiré.','error');}
-      const returning=new URLSearchParams(location.search).get('jett_return')==='purchases';const cleanSearch=new URLSearchParams(location.search);cleanSearch.delete('jett_return');history.replaceState(null,'',location.pathname+(cleanSearch.size?'?'+cleanSearch:'')+(returning?'#calculator-purchase-declaration':'#inscription'));if(returning){restorePurchaseDraft();$('calculator-purchase-declaration')?.scrollIntoView();}return;
+      const returning=new URLSearchParams(location.search).get('jett_return')==='purchases';const cleanSearch=new URLSearchParams(location.search);cleanSearch.delete('jett_return');history.replaceState(null,'',location.pathname+(cleanSearch.size?'?'+cleanSearch:'')+(returning?'':'#inscription'));if(returning){restorePurchaseDraft();window.scrollTo(0,0);}return;
     }
     try{
       const stored=JSON.parse(localStorage.getItem(AUTH_KEY)||'null');
