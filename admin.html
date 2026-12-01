@@ -164,7 +164,7 @@
   $('statShipped').textContent=parcels.filter(x=>x.status==='shipped').length;
   const q=$('parcelSearch').value.trim().toLowerCase();
   const shown=parcels.filter(x=>[x.reference,x.customer_name,x.customer_email,x.description,x.sender_tracking].join(' ').toLowerCase().includes(q));
-  $('parcelRows').innerHTML=shown.map(x=>'<tr><td><span class="ref">'+esc(x.reference)+'</span><br><span class="muted">'+esc(x.customer_email)+'</span></td><td>'+esc(x.customer_name)+'<br><span class="muted">'+esc(x.customer_phone||'')+'</span></td><td>'+esc(x.description)+'</td><td>'+(x.status==='stored'?'Pas encore reçu':(x.received_at?new Date(x.received_at).toLocaleDateString('fr-FR'):'—'))+'</td><td><span class="status '+esc(x.status)+'">'+(statusLabels[x.status]||esc(x.status))+'</span></td><td><div class="rowactions"><select aria-label="Modifier le statut" data-status="'+x.id+'">'+Object.keys(statusLabels).map(k=>'<option value="'+k+'" '+(x.status===k?'selected':'')+'>'+statusLabels[k]+'</option>').join('')+'</select><button class="btn light small" data-label="'+x.id+'">Étiquette</button></div></td></tr>').join('');
+  $('parcelRows').innerHTML=shown.map(x=>'<tr><td><span class="ref">'+esc(x.reference)+'</span><br><span class="muted">'+esc(x.customer_email)+'</span></td><td>'+esc(x.customer_name)+'<br><span class="muted">'+esc(x.customer_phone||'')+'</span></td><td>'+esc(x.description)+'</td><td>'+(x.status==='stored'?'Pas encore reçu':(x.received_at?new Date(x.received_at).toLocaleDateString('fr-FR'):'—'))+'</td><td><span class="status '+esc(x.status)+'">'+(statusLabels[x.status]||esc(x.status))+'</span></td><td><div class="rowactions"><select aria-label="Modifier le statut" data-status="'+x.id+'">'+Object.keys(statusLabels).map(k=>'<option value="'+k+'" '+(x.status===k?'selected':'')+'>'+statusLabels[k]+'</option>').join('')+'</select><button class="btn blue small" data-quote="'+x.id+'">Tarif personnalisé</button><button class="btn light small" data-label="'+x.id+'">Étiquette</button></div></td></tr>').join('');
   $('parcelEmpty').classList.toggle('hidden',shown.length>0);
   const customerQuery=$('customerSearch').value.trim().toLowerCase();
   const customerShown=customers.filter(x=>[x.first_name,x.last_name,x.email,x.phone].join(' ').toLowerCase().includes(customerQuery));
@@ -175,8 +175,27 @@
   $('customerSelect').innerHTML='<option value="">Choisir un client enregistré…</option>'+customers.map(x=>'<option value="'+esc(x.id)+'">'+esc([x.first_name,x.last_name].filter(Boolean).join(' '))+' — '+esc(x.email||'')+'</option>').join('');
   if(customers.some(x=>x.id===currentCustomer))$('customerSelect').value=currentCustomer;
   document.querySelectorAll('[data-status]').forEach(el=>el.addEventListener('change',()=>changeStatus(el.dataset.status,el.value)));
+  document.querySelectorAll('[data-quote]').forEach(el=>el.addEventListener('click',()=>editQuote(el.dataset.quote)));
   document.querySelectorAll('[data-label]').forEach(el=>el.addEventListener('click',()=>printLabel(parcels.find(x=>x.id===el.dataset.label))));
   document.querySelectorAll('[data-add-customer]').forEach(el=>el.addEventListener('click',()=>{$('customerSelect').value=el.dataset.addCustomer;showTab('add');$('description').focus();}));
+ }
+ async function editQuote(id){
+  const p=parcels.find(x=>x.id===id);if(!p)return;
+  const kg=prompt('Poids réel du colis (kg)',p.weight_kg??'');if(kg===null)return;
+  const length=prompt('Longueur (cm)',p.length_cm??'');if(length===null)return;
+  const width=prompt('Largeur (cm)',p.width_cm??'');if(width===null)return;
+  const height=prompt('Hauteur (cm)',p.height_cm??'');if(height===null)return;
+  const amount=prompt('Tarif définitif TTC en euros (ex. 125,50)',p.quoted_amount_cents!=null?(p.quoted_amount_cents/100).toFixed(2):'');if(amount===null)return;
+  const photo=prompt('Lien HTTPS de la photo justificative (facultatif)',p.quote_photo_url||'');if(photo===null)return;
+  const vals=[kg,length,width,height].map(x=>Number(String(x).replace(',','.')));
+  const cents=Math.round(Number(String(amount).replace(',','.'))*100);
+  if(vals.some(v=>!Number.isFinite(v)||v<=0)||!Number.isSafeInteger(cents)||cents<100||cents>10000000){toast('Poids, dimensions et tarif doivent être positifs et valides.');return;}
+  if(photo.trim()&&!/^https:\/\//i.test(photo.trim())){toast('La photo doit utiliser une adresse HTTPS.');return;}
+  if(!confirm('Valider '+(cents/100).toFixed(2)+' € pour le colis '+p.reference+' ?'))return;
+  const payload={weight_kg:vals[0],length_cm:vals[1],width_cm:vals[2],height_cm:vals[3],quoted_amount_cents:cents,quote_photo_url:photo.trim()||null,quote_payment_status:'ready',quote_approved_at:new Date().toISOString(),quote_notification_sent_at:null,updated_at:new Date().toISOString()};
+  const {error}=await supabase.from('admin_parcels').update(payload).eq('id',id);
+  if(error){toast('Tarif non enregistré : '+error.message);return;}
+  toast('Tarif validé. Visible dans le compte client après actualisation.');await loadData();
  }
  function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
  let qrScanner=null;
