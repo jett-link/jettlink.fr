@@ -1766,7 +1766,7 @@ html{scroll-padding-top:98px}
     chips.append(b);
    });
   }
-  const phone=document.createElement('button');phone.type='button';phone.className='catalog-chip catalog-category-chip';phone.disabled=true;phone.setAttribute('aria-disabled','true');phone.style.opacity='0.65';phone.style.cursor='not-allowed';phone.textContent=L()==='en'?'Phones — prices under review':L()==='pt'?'Telemóveis — preços em revisão':L()==='nl'?'Telefoons — tarieven worden herzien':'Téléphones — tarifs en cours de révision';chips.append(phone);
+  const phone=document.createElement('button');phone.type='button';phone.className='catalog-chip catalog-category-chip';phone.disabled=true;phone.setAttribute('aria-disabled','true');phone.style.opacity='0.65';phone.style.cursor='not-allowed';phone.textContent=L()==='en'?'Phones':L()==='pt'?'Telemóveis':L()==='nl'?'Telefoons':'Téléphones';chips.append(phone);
   const other=chip(tx('other'),'');other.classList.add('catalog-other-chip');chips.append(other);
   sel.value=items.some(i=>i.id===cur)?cur:'';
   chips.querySelectorAll('.catalog-size-chip,.catalog-other-chip').forEach(c=>c.setAttribute('aria-pressed',String(c.dataset.id===sel.value&&sel.value!=='')));
@@ -1865,7 +1865,10 @@ $('auto-continue-purchase').addEventListener('click',()=>{if(!validAuto())return
 function toggle(){const on=category.value==='pieces_auto';size.disabled=on;if(on)size.value='natural';}
 category.addEventListener('change',toggle);toggle();
 $('purchase-declaration-form').addEventListener('submit',e=>{if(category.value!=='pieces_auto')return;if(!validAuto()){e.preventDefault();e.stopImmediatePropagation();return;}item.value='[AUTO] '+autoDetails();},true);
-window.JettAutoPartsOpen=function(){autoSection.hidden=false;autoSection.scrollIntoView({behavior:'smooth',block:'start'});setTimeout(()=>$('auto-ordinary-btn')?.focus({preventScroll:true}),250);};
+window.JettAutoPartsOpen=function(){autoSection.hidden=false;autoSection.scrollIntoView({behavior:'smooth',block:'start'});};
+// Les pièces automobiles sont exclusivement proposées sur devis : aucun tarif ni paiement automatique.
+const autoQuoteNotice=document.createElement('p');autoQuoteNotice.className='account-profile';autoQuoteNotice.style.cssText='font-size:17px;font-weight:700;margin-top:14px';autoQuoteNotice.textContent='Sur devis — contactez JETT LINK pour obtenir un tarif personnalisé avant toute réexpédition.';
+autoSection.replaceChildren(autoSection.querySelector('h3'),autoQuoteNotice);
 })();
 </script></body>
 </html>
