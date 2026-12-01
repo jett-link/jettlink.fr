@@ -185,6 +185,9 @@ body{overflow-x:clip}
 .btn-share:hover{color:#fff}
 .privacy-hint{font-size:9px;color:#afcfdf}
 .request-mode{display:flex;align-items:stretch;gap:7px;max-width:100%;width:max-content;padding:5px;background:#eaf1f5;border:1px solid #d8e5ec;border-radius:14px;margin:-10px 0 22px}
+.account-mode-buttons [data-account-mode]{background:#fff;color:#9c2430;border:1px solid #c9d2dc;box-shadow:none}
+.account-mode-buttons [data-account-mode][aria-pressed="true"]{background:#c62836;color:#fff;border-color:#c62836;box-shadow:none}
+.account-mode-buttons [data-account-mode][aria-pressed="false"]:hover{background:#fff4f5;color:#9c2430}
 .mode-btn{display:flex;align-items:center;gap:9px;border:0;background:transparent;color:#47667b;border-radius:10px;padding:13px 18px;font:800 12px/1.4 var(--font-display);white-space:nowrap;transition:background .2s,box-shadow .2s,color .2s}
 .mode-btn span:first-child{font-size:16px}
 .mode-btn:hover{background:#f7fbfe;color:#173c57}
@@ -1522,9 +1525,6 @@ html{scroll-padding-top:98px}
     document.querySelectorAll('[data-account-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
     message('');
   }));
-  document.querySelector('[data-account-mode="signup"]')?.addEventListener('click',()=>{
-    if(!$('account-request-form').hidden)root.requestSubmit();
-  });
   $('account-logout')?.addEventListener('click',async()=>{
     if(session?.access_token)authCall('logout',null,'POST',session.access_token).catch(()=>{});
     session=null;try{localStorage.removeItem(AUTH_KEY);localStorage.removeItem(STORE);}catch{}
