@@ -24,10 +24,11 @@
  <p>Connecte-toi avec l’adresse e-mail autorisée pour gérer les clients et les colis JETT LINK.</p>
  <form id="loginForm">
   <div class="field"><label for="email">Adresse e-mail administrateur</label><input id="email" type="email" autocomplete="email" required></div>
-  <button class="btn blue" type="submit" style="width:100%">Recevoir mon lien de connexion</button>
+  <div class="field"><label for="password">Mot de passe</label><input id="password" type="password" autocomplete="current-password" required></div>
+  <button class="btn blue" type="submit" style="width:100%">Se connecter</button>
  </form>
  <div id="loginMsg" class="note" aria-live="polite"></div>
- <div class="notice">Un lien sécurisé sera envoyé à cette adresse. Seule l’adresse autorisée peut ouvrir cet espace.</div>
+ <div class="notice">Seule l’adresse administrateur autorisée peut ouvrir cet espace.</div>
 </main>
 <main id="appView" class="wrap hidden">
  <div class="headrow"><div><div class="eyebrow">VUE D’ENSEMBLE</div><h1>Tableau de bord</h1><p>Gestion opérationnelle des colis et des clients</p></div><button class="btn blue" id="newParcelBtn">＋ Enregistrer un colis</button></div>
@@ -119,10 +120,10 @@
  $('newParcelBtn').onclick=()=>showTab('add');
  $('logout').onclick=async()=>{stopScanner();await supabase.auth.signOut();location.reload()};
  $('loginForm').addEventListener('submit',async e=>{
-  e.preventDefault();const email=$('email').value.trim().toLowerCase();$('loginMsg').textContent='Envoi du lien sécurisé…';
+  e.preventDefault();const email=$('email').value.trim().toLowerCase();$('loginMsg').textContent='Connexion en cours…';
   if(email!==ADMIN_EMAIL){$('loginMsg').textContent='Cette adresse e-mail n’est pas autorisée.';return}
-  const {error}=await supabase.auth.signInWithOtp({email:ADMIN_EMAIL,options:{emailRedirectTo:location.origin+'/admin',shouldCreateUser:true}});
-  $('loginMsg').textContent=error?'Erreur : '+error.message:'Lien envoyé. Consulte la boîte de réception Yahoo (et les courriers indésirables).';
+  const {error}=await supabase.auth.signInWithPassword({email:ADMIN_EMAIL,password:$('password').value});
+  $('loginMsg').textContent=error?'Erreur : '+error.message:'Connexion réussie.';
  });
  async function guard(){
   // Never authorize the administration from locally cached session metadata alone.
