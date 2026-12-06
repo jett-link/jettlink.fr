@@ -1480,7 +1480,10 @@ html{scroll-padding-top:98px}
   restorePurchaseDraft();
   $('purchase-declaration-form')?.addEventListener('submit',async e=>{
     e.preventDefault();const form=e.currentTarget,btn=$('purchase-submit'),msg=$('purchase-feedback');
-    if(!current?.email){msg.textContent='Connectez-vous à votre espace client pour déclarer vos achats.';return;}
+    if(!current?.email||!session?.access_token){
+      try{await getAccount();}catch{}
+    }
+    if(!current?.email||!session?.access_token){msg.textContent='Votre connexion doit être rétablie pour envoyer cette déclaration. Vos informations saisies sont conservées.';savePurchaseDraft();return;}
     if(!form.reportValidity())return;btn.disabled=true;msg.textContent='Enregistrement en cours…';
     const payload={customer_email:current.email,seller_name:$('purchase-seller').value.trim(),item_name:$('purchase-item').value.trim(),category:$('purchase-category').value,quantity:Number($('purchase-quantity').value),size_code:$('purchase-size').value||null,notes:$('purchase-notes').value.trim()||null};
     try{
