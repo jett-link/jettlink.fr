@@ -1561,6 +1561,8 @@ html{scroll-padding-top:98px}
         return;
       }
     }
+    // Do not erase a session already established by a concurrent login or restore.
+    if(session?.user?.email){render({authenticated:true,account:accountFromUser(session.user),shipments:[],orders:[],quotes:[]});return;}
     render({authenticated:false});
   }
   root.addEventListener('submit',async e=>{
