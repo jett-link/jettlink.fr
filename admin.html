@@ -113,10 +113,10 @@
  const ADMIN_EMAIL='jettlink@yahoo.com';
  const supabase=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
  const $=id=>document.getElementById(id);
- let parcels=[],customers=[],purchases=[],catalog=[];
+ let parcels=[],customers=[],purchases=[],catalog=[],adminAccessToken=null;
  const statusLabels={received:'Reçu à Izon – client notifié',stored:'Étiquette créée – à scanner',awaiting_decision:'En attente de décision',ready_to_ship:'Prêt à expédier',shipped:'Expédié',returned:'Retourné',picked_up:'Retiré'};
  function toast(msg){$('toast').textContent=msg;$('toast').classList.remove('hidden');setTimeout(()=>$('toast').classList.add('hidden'),3500)}
- function showTab(name){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));['parcels','customers','purchases','catalog','scanner','add'].forEach(t=>$(t+'Tab').classList.toggle('hidden',t!==name));if(name!=='scanner')stopScanner();}
+ function showTab(name){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));['parcels','customers','purchases','catalog','scanner','add'].forEach(t=>$(t+'Tab').classList.toggle('hidden',t!==name));if(name!=='scanner')stopScanner();if(name==='customers'){renderCustomers();if(adminAccessToken)loadCustomers(adminAccessToken).catch(e=>{$('customerLoadError').textContent=e.message;});}}
  document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
  $('newParcelBtn').onclick=()=>showTab('add');
  $('logout').onclick=async()=>{stopScanner();await supabase.auth.signOut();location.reload()};
@@ -136,7 +136,7 @@
   recovering=false;
   history.replaceState(null,'','/admin');
   $('loginMsg').textContent='Connexion réussie. Ouverture du tableau de bord…';
-  try{if(!data.session||!data.user||data.user.email.toLowerCase()!==ADMIN_EMAIL)throw new Error('Session administrateur absente');await guard(data.session.access_token);}catch(e){$('loginMsg').textContent='Impossible d’ouvrir le tableau de bord : '+(e.message||'erreur inconnue');}
+  try{if(!data.session||!data.user||data.user.email.toLowerCase()!==ADMIN_EMAIL)throw new Error('Session administrateur absente');adminAccessToken=data.session.access_token;await guard(adminAccessToken);}catch(e){$('loginMsg').textContent='Impossible d’ouvrir le tableau de bord : '+(e.message||'erreur inconnue');}
  });
  async function guard(accessToken){
   if(recovering)return;
@@ -150,11 +150,15 @@
   loadData(accessToken).catch(e=>toast('Chargement impossible : '+e.message));
  }
  supabase.auth.onAuthStateChange((event)=>{if(event==='PASSWORD_RECOVERY')recoveryView();else if(event==='SIGNED_OUT')setTimeout(guard,0)});
- async function loadData(accessToken){
+ async function loadCustomers(accessToken){
   if(accessToken){
    const response=await fetch(SUPABASE_URL+'/rest/v1/customers?select=id,first_name,last_name,email,phone,address,created_at&order=created_at.desc&limit=500',{headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+accessToken}});
-   if(response.ok){customers=await response.json();render();}else{$('customerLoadError').textContent='Chargement clients : HTTP '+response.status;}
+   if(response.ok){customers=await response.json();renderCustomers();}else{$('customerLoadError').textContent='Chargement clients : HTTP '+response.status;}
   }
+
+ }
+ async function loadData(accessToken=adminAccessToken){
+  if(accessToken)await loadCustomers(accessToken);
   const [p,c,d,k]=await Promise.all([
    supabase.from('admin_parcels').select('*').order('created_at',{ascending:false}).limit(500),
    supabase.from('customers').select('id,first_name,last_name,email,phone,address,created_at').order('created_at',{ascending:false}).limit(500),
@@ -167,6 +171,18 @@
   if(d.error)toast('Déclarations non chargées : '+d.error.message);
   $('customerLoadError').textContent=c.error?'Impossible de charger les clients : '+c.error.message:'';
   render();
+ }
+ function renderCustomers(){
+  const customerQuery=$('customerSearch').value.trim().toLowerCase();
+  const customerShown=customers.filter(x=>[x.first_name,x.last_name,x.email,x.phone].join(' ').toLowerCase().includes(customerQuery));
+  $('customerCount').textContent=customers.length+' client(s)';
+  $('customerRows').innerHTML=customerShown.map(x=>'<div class="customer"><div><strong>'+esc([x.first_name,x.last_name].filter(Boolean).join(' '))+'</strong><span class="muted">'+esc(x.email||'')+'</span><br><span class="muted">'+esc(x.phone||'')+'</span></div><div class="rowactions"><span class="muted">'+new Date(x.created_at).toLocaleDateString('fr-FR')+'</span><button class="btn blue small" data-add-customer="'+esc(x.id)+'">Créer une étiquette colis</button></div></div>').join('');
+  $('customerEmpty').classList.toggle('hidden',customerShown.length>0);
+  const currentCustomer=$('customerSelect').value;
+  $('customerSelect').innerHTML='<option value="">Choisir un client enregistré…</option>'+customers.map(x=>'<option value="'+esc(x.id)+'">'+esc([x.first_name,x.last_name].filter(Boolean).join(' '))+' — '+esc(x.email||'')+'</option>').join('');
+  if(customers.some(x=>x.id===currentCustomer))$('customerSelect').value=currentCustomer;
+
+document.querySelectorAll('[data-add-customer]').forEach(el=>el.addEventListener('click',()=>{$('customerSelect').value=el.dataset.addCustomer;showTab('add');$('description').focus();}));
  }
  function render(){
   $('catalogRows').innerHTML=catalog.map(x=>'<tr><td><strong>'+esc(x.label_fr)+'</strong><br><span class="muted">'+esc(x.group_name)+' · '+esc(x.size_code||'format naturel')+'</span></td><td><input class="catalog-edit" type="number" step="0.1" data-field="std_weight_kg" data-id="'+esc(x.id)+'" value="'+esc(x.std_weight_kg)+'"></td><td><input class="catalog-edit" type="number" step="0.1" data-field="std_length_cm" data-id="'+esc(x.id)+'" value="'+esc(x.std_length_cm)+'"></td><td><input class="catalog-edit" type="number" step="0.1" data-field="std_width_cm" data-id="'+esc(x.id)+'" value="'+esc(x.std_width_cm)+'"></td><td><input class="catalog-edit" type="number" step="0.1" data-field="std_height_cm" data-id="'+esc(x.id)+'" value="'+esc(x.std_height_cm)+'"></td><td><input class="catalog-edit" type="number" step="0.01" data-field="price_eur" data-id="'+esc(x.id)+'" value="'+esc(x.price_eur)+'"></td><td><input class="catalog-edit" type="url" data-field="image_url" data-id="'+esc(x.id)+'" value="'+esc(x.image_url||'')+'" placeholder="https://…"><input type="file" accept="image/jpeg,image/png,image/webp" data-image-upload="'+esc(x.id)+'" aria-label="Téléverser une image produit"></td><td><input type="checkbox" data-active="'+esc(x.id)+'" '+(x.active?'checked':'')+' aria-label="Activer '+esc(x.label_fr)+'"></td><td><button class="btn blue small" data-save-catalog="'+esc(x.id)+'">Enregistrer</button></td></tr>').join('');
@@ -185,19 +201,12 @@
   const shown=parcels.filter(x=>[x.reference,x.customer_name,x.customer_email,x.description,x.sender_tracking].join(' ').toLowerCase().includes(q));
   $('parcelRows').innerHTML=shown.map(x=>'<tr><td><span class="ref">'+esc(x.reference)+'</span><br><span class="muted">'+esc(x.customer_email)+'</span></td><td>'+esc(x.customer_name)+'<br><span class="muted">'+esc(x.customer_phone||'')+'</span></td><td>'+esc(x.description)+'</td><td>'+(x.status==='stored'?'Pas encore reçu':(x.received_at?new Date(x.received_at).toLocaleDateString('fr-FR'):'—'))+'</td><td><span class="status '+esc(x.status)+'">'+(statusLabels[x.status]||esc(x.status))+'</span></td><td><div class="rowactions"><select aria-label="Modifier le statut" data-status="'+x.id+'">'+Object.keys(statusLabels).map(k=>'<option value="'+k+'" '+(x.status===k?'selected':'')+'>'+statusLabels[k]+'</option>').join('')+'</select><button class="btn blue small" data-quote="'+x.id+'">Tarif personnalisé</button><button class="btn light small" data-notify-quote="'+x.id+'" '+(x.quote_payment_status!=='ready'||x.quote_notification_sent_at?'disabled':'')+'>Notifier le tarif</button><button class="btn light small" data-label="'+x.id+'">Étiquette</button></div></td></tr>').join('');
   $('parcelEmpty').classList.toggle('hidden',shown.length>0);
-  const customerQuery=$('customerSearch').value.trim().toLowerCase();
-  const customerShown=customers.filter(x=>[x.first_name,x.last_name,x.email,x.phone].join(' ').toLowerCase().includes(customerQuery));
-  $('customerCount').textContent=customers.length+' client(s)';
-  $('customerRows').innerHTML=customerShown.map(x=>'<div class="customer"><div><strong>'+esc([x.first_name,x.last_name].filter(Boolean).join(' '))+'</strong><span class="muted">'+esc(x.email||'')+'</span><br><span class="muted">'+esc(x.phone||'')+'</span></div><div class="rowactions"><span class="muted">'+new Date(x.created_at).toLocaleDateString('fr-FR')+'</span><button class="btn blue small" data-add-customer="'+esc(x.id)+'">Créer une étiquette colis</button></div></div>').join('');
-  $('customerEmpty').classList.toggle('hidden',customerShown.length>0);
-  const currentCustomer=$('customerSelect').value;
-  $('customerSelect').innerHTML='<option value="">Choisir un client enregistré…</option>'+customers.map(x=>'<option value="'+esc(x.id)+'">'+esc([x.first_name,x.last_name].filter(Boolean).join(' '))+' — '+esc(x.email||'')+'</option>').join('');
-  if(customers.some(x=>x.id===currentCustomer))$('customerSelect').value=currentCustomer;
+  renderCustomers();
   document.querySelectorAll('[data-status]').forEach(el=>el.addEventListener('change',()=>changeStatus(el.dataset.status,el.value)));
   document.querySelectorAll('[data-quote]').forEach(el=>el.addEventListener('click',()=>editQuote(el.dataset.quote)));
   document.querySelectorAll('[data-notify-quote]').forEach(el=>el.addEventListener('click',()=>notifyQuote(el.dataset.notifyQuote)));
   document.querySelectorAll('[data-label]').forEach(el=>el.addEventListener('click',()=>printLabel(parcels.find(x=>x.id===el.dataset.label))));
-  document.querySelectorAll('[data-add-customer]').forEach(el=>el.addEventListener('click',()=>{$('customerSelect').value=el.dataset.addCustomer;showTab('add');$('description').focus();}));
+  
  }
  async function notifyQuote(id){
   const p=parcels.find(x=>x.id===id);if(!p||p.quote_payment_status!=='ready')return;
