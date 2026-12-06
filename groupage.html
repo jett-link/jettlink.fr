@@ -48,7 +48,10 @@ const {data:order,error:orderError}=await client.from('groupage_orders').insert(
 const {error:itemError}=await client.from('groupage_items').insert({order_id:order.id,article_name:entry.description,category:entry.category,quantity:entry.quantity,unit_value_eur:entry.value});if(itemError)throw itemError
 }
 const {error:finishError}=await client.from('groupages').update({status:'announced'}).eq('id',groupId);if(finishError)throw finishError;
-entries.length=0;renderCart();say('Votre commande regroupant plusieurs sites marchands a été envoyée à JETT LINK.');await load()
+entries.length=0;renderCart();
+let notificationOk=false;
+try{const {data:sessionData}=await client.auth.getSession();const token=sessionData?.session?.access_token;const response=await fetch('https://uysplffdmchiahewecds.supabase.co/functions/v1/notify-groupage',{method:'POST',headers:{'Content-Type':'application/json','apikey':'sb_publishable_ky-VAWZ1vkRKfmPt7W3b_A_rII9fGw4','Authorization':'Bearer '+token},body:JSON.stringify({groupage_id:groupId})});notificationOk=response.ok}catch{}
+say(notificationOk?'Votre commande a été enregistrée et une notification e-mail a été envoyée à JETT LINK.':'Votre commande a été enregistrée dans JETT LINK. La notification e-mail n’a pas pu être confirmée.');await load()
 }catch(e){say('Envoi non terminé : '+(e.message||'Erreur inconnue')+'. Les achats déjà enregistrés sont conservés.')}finally{$('send').disabled=false}
 };
 await load();
