@@ -43,6 +43,7 @@
   <button class="tab active" data-tab="parcels">Colis</button>
   <button class="tab" data-tab="customers">Clients</button>
   <button class="tab" data-tab="purchases">Déclarations d’achats</button>
+  <button class="tab" data-tab="groupages">Groupages <span id="groupageBadge"></span></button>
   <button class="tab" data-tab="catalog">Catalogue</button>
   <button class="tab" data-tab="scanner">Scanner un colis</button>
   <button class="tab" data-tab="add">＋ Nouveau colis</button>
@@ -64,6 +65,7 @@
   <div class="tablewrap"><table><thead><tr><th>Article / format</th><th>Poids kg</th><th>Longueur</th><th>Largeur</th><th>Hauteur</th><th>Prix €</th><th>Image (URL)</th><th>Actif</th><th></th></tr></thead><tbody id="catalogRows"></tbody></table></div>
   <div id="catalogEmpty" class="empty hidden">Aucun article dans le catalogue.</div>
  </section>
+ <section id="groupagesTab" class="panel hidden"><div class="panel-head"><h2>Déclarations de groupage</h2><button class="btn light small" id="refreshGroupages">Actualiser</button></div><div id="groupageAdminRows" style="padding:20px">Chargement…</div></section>
  <section id="purchasesTab" class="panel hidden">
   <div class="panel-head"><div><h2>Déclarations d’achats des clientes</h2><p class="helper">Retrouve le vendeur, les articles, les formats et les références déclarés avant réception.</p></div><button class="btn light small" id="refreshPurchases">Actualiser</button></div>
   <div class="tablewrap"><table><thead><tr><th>Date</th><th>Cliente</th><th>Site / vendeur</th><th>Article déclaré</th><th>Format / quantité</th><th>Référence / lien</th><th>Colis correspondants</th><th>État</th></tr></thead><tbody id="purchaseRows"></tbody></table></div>
@@ -116,7 +118,9 @@
  let parcels=[],customers=[],purchases=[],catalog=[],adminAccessToken=null;
  const statusLabels={received:'Reçu à Izon – client notifié',stored:'Étiquette créée – à scanner',awaiting_decision:'En attente de décision',ready_to_ship:'Prêt à expédier',shipped:'Expédié',returned:'Retourné',picked_up:'Retiré'};
  function toast(msg){$('toast').textContent=msg;$('toast').classList.remove('hidden');setTimeout(()=>$('toast').classList.add('hidden'),3500)}
- function showTab(name){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));['parcels','customers','purchases','catalog','scanner','add'].forEach(t=>$(t+'Tab').classList.toggle('hidden',t!==name));if(name!=='scanner')stopScanner();if(name==='customers'){renderCustomers();if(adminAccessToken)loadCustomers(adminAccessToken).catch(e=>{$('customerLoadError').textContent=e.message;});}}
+ async function loadGroupages(){const root=$('groupageAdminRows');const {data,error}=await supabase.from('groupages').select('id,user_id,destination,status,created_at,groupage_orders(seller,expected_count,groupage_items(article_name,quantity,unit_value_eur))').order('created_at',{ascending:false}).limit(100);if(error){root.textContent='Erreur : '+error.message;return}const announced=(data||[]).filter(g=>g.status==='announced');$('groupageBadge').textContent=announced.length?'('+announced.length+' nouveaux)':'';root.replaceChildren();if(!data?.length){root.textContent='Aucun groupage déclaré.';return}for(const g of data){const wrap=document.createElement('article');wrap.style.cssText='padding:16px;border-bottom:1px solid #dce6ec';const h=document.createElement('h3');h.textContent='Groupage '+g.id.slice(0,8).toUpperCase()+' — '+g.destination+' — '+(g.status==='announced'?'Nouvelle déclaration':'Statut : '+g.status);wrap.append(h);const p=document.createElement('p');p.textContent='Client (identifiant) : '+g.user_id+' · '+new Date(g.created_at).toLocaleString('fr-FR');wrap.append(p);for(const o of g.groupage_orders||[]){const line=document.createElement('p');line.textContent=o.seller+' — '+o.expected_count+' colis : '+(o.groupage_items||[]).map(i=>i.article_name+' ('+i.quantity+' × '+i.unit_value_eur+' €)').join(', ');wrap.append(line)}root.append(wrap)}}
+  $('refreshGroupages').onclick=loadGroupages;
+ function showTab(name){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));['parcels','customers','purchases','groupages','catalog','scanner','add'].forEach(t=>$(t+'Tab').classList.toggle('hidden',t!==name));if(name!=='scanner')stopScanner();if(name==='groupages')loadGroupages();if(name==='customers'){renderCustomers();if(adminAccessToken)loadCustomers(adminAccessToken).catch(e=>{$('customerLoadError').textContent=e.message;});}}
  document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
  $('newParcelBtn').onclick=()=>showTab('add');
  $('logout').onclick=async()=>{stopScanner();await supabase.auth.signOut();location.reload()};
@@ -147,7 +151,7 @@
   const email=(user.email||'').toLowerCase();
   if(email!==ADMIN_EMAIL){await supabase.auth.signOut();$('loginMsg').textContent='Accès refusé : adresse non autorisée.';$('loginView').classList.remove('hidden');return}
   $('loginView').classList.add('hidden');$('appView').classList.remove('hidden');$('logout').classList.remove('hidden');$('who').textContent=email;
-  loadData(accessToken).catch(e=>toast('Chargement impossible : '+e.message));
+  loadData(accessToken).catch(e=>toast('Chargement impossible : '+e.message));loadGroupages();
  }
  supabase.auth.onAuthStateChange((event)=>{if(event==='PASSWORD_RECOVERY')recoveryView();else if(event==='SIGNED_OUT')setTimeout(guard,0)});
  async function loadCustomers(accessToken){
