@@ -19,9 +19,19 @@ const timeout=(p,ms=9000)=>Promise.race([p,new Promise((_,reject)=>setTimeout(()
 let user;
 try{
 let saved;try{saved=JSON.parse(localStorage.getItem('jett-auth-session')||'null')}catch{}
-if(saved?.access_token&&saved?.refresh_token)await timeout(client.auth.setSession({access_token:saved.access_token,refresh_token:saved.refresh_token}));
-const result=await timeout(client.auth.getUser());
-user=result.data?.user;
+if(saved?.access_token){
+  const restored=await timeout(client.auth.setSession({access_token:saved.access_token,refresh_token:saved.refresh_token||''}));
+  if(restored.error)throw restored.error;
+  if(restored.data?.session?.access_token&&restored.data?.user){
+    user=restored.data.user;
+    const updated=restored.data.session;
+    try{localStorage.setItem('jett-auth-session',JSON.stringify({access_token:updated.access_token,refresh_token:updated.refresh_token,expires_at:Date.now()+(updated.expires_in||3600)*1000,user:updated.user}))}catch{}
+  }
+}
+if(!user){
+  const result=await timeout(client.auth.getUser());
+  user=result.data?.user;
+}
 }catch(e){$('auth').innerHTML='Connexion indisponible. <a href="/#inscription">Retour à mon espace client</a>.';return}
 if(!user){$('auth').innerHTML='Veuillez vous connecter à votre <a href="/#inscription">espace client</a>.';return}
 $('auth').textContent='Connecté : '+user.email;$('app').hidden=false;
