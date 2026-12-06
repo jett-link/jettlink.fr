@@ -1,12 +1,12 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Déclarer mes achats — JETT LINK</title>
 <style>body{font:16px Arial,sans-serif;background:#f3f7fa;color:#173a55;margin:0}main{max-width:760px;margin:35px auto;padding:22px;background:#fff;border-radius:16px}input,select,textarea,button{font:inherit;padding:12px;border-radius:8px;border:1px solid #bccbd6;box-sizing:border-box}input,select,textarea{width:100%;margin:6px 0 14px}button{background:#174d79;color:#fff;cursor:pointer;margin:5px 5px 5px 0}button:disabled{opacity:.5}article{border:1px solid #d7e3ea;border-radius:10px;padding:14px;margin:12px 0}small{color:#546b7d}a{color:#174d79}#msg{white-space:pre-wrap}label{display:block}h2{font-size:1.2rem}</style></head>
-<body><main><a href="/">← Retour à JETT LINK</a><h1>Déclarer mes achats</h1><p>Déclarez vos achats auprès de plusieurs enseignes en une seule fois. Le nombre de colis sera déterminé à leur réception.</p>
+<body><main><a href="/">← Retour à JETT LINK</a><h1>Déclarer mes achats</h1><p>Regroupez vos achats de vêtements et accessoires provenant de plusieurs enseignes dans une seule commande. Le nombre de colis sera constaté à leur réception.</p>
 <p id="auth">Vérification de votre connexion…</p>
 <section id="app" hidden><label>Destination<select id="destination"><option>Guyane</option><option>Martinique</option></select></label>
-<div id="entries"></div>
-<button id="add" type="button">Ajouter un autre site marchand</button>
-<p><button id="send" type="button">Envoyer le groupage</button></p>
+<article><label>Site marchand / vendeur *<input id="seller" maxlength="120" placeholder="Amazon, SHEIN…" required></label><label>Description de mes achats *<textarea id="description" maxlength="1000" placeholder="Ex. : 2 robes, 1 sac…" required></textarea></label><label>Catégorie<select id="category"><option>Vêtements</option><option>Accessoires</option></select></label><label>Quantité d’articles<input id="quantity" type="number" min="1" max="999" value="1" required></label><label>Valeur d’achat unitaire (€)<input id="value" type="number" min="0" step="0.01" required></label><button id="add" type="button">Ajouter à cette commande</button></article>
+<h2>Ma commande en préparation</h2><div id="cart">Aucun achat ajouté.</div>
+<p><button id="send" type="button" disabled>Envoyer le groupage</button></p>
 <h2>Articles déclarés</h2><div id="history"></div></section>
 <p id="msg" role="status"></p></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" onerror="document.getElementById('auth').textContent='Service de connexion indisponible. Rechargez la page.'"></script>
@@ -25,14 +25,9 @@ user=result.data?.user;
 }catch(e){$('auth').innerHTML='Connexion indisponible. <a href="/#inscription">Retour à mon espace client</a>.';return}
 if(!user){$('auth').innerHTML='Veuillez vous connecter à votre <a href="/#inscription">espace client</a>.';return}
 $('auth').textContent='Connecté : '+user.email;$('app').hidden=false;
-const categories=['Meubles en kit','Électroménager et TV','Autre appareil électroménager','Canapés','Vêtements','Accessoires','Décoration','Bébé et puériculture','Matelas et literie','Informatique et gaming','Bricolage et outillage','Pièces automobiles','Autre'];
-function addEntry(){
-const a=document.createElement('article');a.className='merchant';
-a.innerHTML='<label>Site marchand / vendeur *<input name="seller" maxlength="120" required placeholder="Amazon, SHEIN, Leroy Merlin…"></label><label>Description de mes achats *<textarea name="description" maxlength="1000" required placeholder="Ex. : vêtements, petit électroménager…"></textarea></label><label>Catégorie *<select name="category"></select></label><label>Quantité d’articles *<input name="quantity" type="number" min="1" max="999" value="1" required></label><label>Valeur d’achat unitaire (€) *<input name="value" type="number" step="0.01" min="0" required></label><button type="button" class="remove">Retirer ce site marchand</button>';
-const select=a.querySelector('select');for(const c of categories){const o=document.createElement('option');o.textContent=c;select.append(o)}
-a.querySelector('.remove').onclick=()=>{if($('entries').children.length>1)a.remove();else say('Conservez au moins un site marchand.')};
-$('entries').append(a)}
-$('add').onclick=addEntry;addEntry();
+const entries=[];
+function renderCart(){const root=$('cart');root.replaceChildren();if(!entries.length){root.textContent='Aucun achat ajouté.';$('send').disabled=true;return}entries.forEach((e,i)=>{const p=document.createElement('p');p.textContent=e.seller+' — '+e.description+' ('+e.category+', '+e.quantity+' article(s)) ';const b=document.createElement('button');b.textContent='Retirer';b.onclick=()=>{entries.splice(i,1);renderCart()};p.append(b);root.append(p)});$('send').disabled=false}
+$('add').onclick=()=>{for(const id of ['seller','description','quantity','value'])if(!$(id).reportValidity())return;entries.push({seller:$('seller').value.trim(),description:$('description').value.trim(),category:$('category').value,quantity:Number($('quantity').value),value:Number($('value').value)});$('seller').value='';$('description').value='';$('quantity').value='1';$('value').value='';renderCart();say('Achat ajouté à la commande. Vous pouvez saisir un autre site marchand.')};
 function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 async function load(){
 const {data,error}=await client.from('groupages').select('id,destination,status,created_at,groupage_orders(seller,description,groupage_items(article_name,category,quantity,unit_value_eur))').order('created_at',{ascending:false}).limit(30);
@@ -42,20 +37,18 @@ for(const g of data||[]){const orders=g.groupage_orders||[];if(!orders.length)co
 if(!root.children.length)root.textContent='Aucun article déclaré pour le moment.'
 }
 $('send').onclick=async()=>{
-const cards=[...document.querySelectorAll('.merchant')];const entries=[];
-for(const a of cards){const fields=a.querySelectorAll('input,textarea,select');if(![...fields].every(f=>f.reportValidity()))return;const get=n=>a.querySelector('[name="'+n+'"]').value.trim();entries.push({seller:get('seller'),description:get('description'),category:get('category'),quantity:Number(get('quantity')),value:Number(get('value'))})}
 if(!entries.length)return;
 $('send').disabled=true;say('Envoi en cours…');
 try{
 const {data:existing,error:readError}=await client.from('groupages').select('id').eq('status','draft').order('created_at',{ascending:false}).limit(1);if(readError)throw readError;
-let groupId=existing?.[0]?.id;
+let groupId=null;
 if(!groupId){const {data,error}=await client.from('groupages').insert({user_id:user.id,destination:$('destination').value,customer_email:user.email}).select('id').single();if(error)throw error;groupId=data.id}
 for(const entry of entries){
 const {data:order,error:orderError}=await client.from('groupage_orders').insert({groupage_id:groupId,seller:entry.seller,description:entry.description,expected_count:1}).select('id').single();if(orderError)throw orderError;
 const {error:itemError}=await client.from('groupage_items').insert({order_id:order.id,article_name:entry.description,category:entry.category,quantity:entry.quantity,unit_value_eur:entry.value});if(itemError)throw itemError
 }
 const {error:finishError}=await client.from('groupages').update({status:'announced'}).eq('id',groupId);if(finishError)throw finishError;
-$('entries').replaceChildren();addEntry();say('Vos achats ont été envoyés à JETT LINK.');await load()
+entries.length=0;renderCart();say('Votre commande regroupant plusieurs sites marchands a été envoyée à JETT LINK.');await load()
 }catch(e){say('Envoi non terminé : '+(e.message||'Erreur inconnue')+'. Les achats déjà enregistrés sont conservés.')}finally{$('send').disabled=false}
 };
 await load();
