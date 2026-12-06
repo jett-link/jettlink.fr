@@ -147,17 +147,21 @@
   const email=(user.email||'').toLowerCase();
   if(email!==ADMIN_EMAIL){await supabase.auth.signOut();$('loginMsg').textContent='Accès refusé : adresse non autorisée.';$('loginView').classList.remove('hidden');return}
   $('loginView').classList.add('hidden');$('appView').classList.remove('hidden');$('logout').classList.remove('hidden');$('who').textContent=email;
-  loadData().catch(e=>toast('Chargement impossible : '+e.message));
+  loadData(accessToken).catch(e=>toast('Chargement impossible : '+e.message));
  }
  supabase.auth.onAuthStateChange((event)=>{if(event==='PASSWORD_RECOVERY')recoveryView();else if(event==='SIGNED_OUT')setTimeout(guard,0)});
- async function loadData(){
+ async function loadData(accessToken){
+  if(accessToken){
+   const response=await fetch(SB_URL+'/rest/v1/customers?select=id,first_name,last_name,email,phone,address,created_at&order=created_at.desc&limit=500',{headers:{apikey:SB_KEY,Authorization:'Bearer '+accessToken}});
+   if(response.ok){customers=await response.json();render();}else{$('customerLoadError').textContent='Chargement clients : HTTP '+response.status;}
+  }
   const [p,c,d,k]=await Promise.all([
    supabase.from('admin_parcels').select('*').order('created_at',{ascending:false}).limit(500),
    supabase.from('customers').select('id,first_name,last_name,email,phone,address,created_at').order('created_at',{ascending:false}).limit(500),
    supabase.from('purchase_declarations').select('*').order('created_at',{ascending:false}).limit(500),
    supabase.from('catalog_items').select('*').order('sort')
   ]);
-  if(p.error){toast('Chargement des colis impossible : '+p.error.message);return}
+  if(p.error)toast('Chargement des colis impossible : '+p.error.message);
   parcels=p.data||[];customers=c.data||[];purchases=d.data||[];catalog=k.data||[];
   if(k.error)toast('Catalogue non chargé : '+k.error.message);
   if(d.error)toast('Déclarations non chargées : '+d.error.message);
