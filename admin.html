@@ -25,7 +25,7 @@
  <form id="loginForm">
   <div class="field"><label for="email">Adresse e-mail administrateur</label><input id="email" type="email" autocomplete="email" required></div>
   <div class="field"><label for="password">Mot de passe</label><div style="display:flex;gap:8px;align-items:center"><input id="password" type="password" autocomplete="current-password" required style="flex:1;min-width:0"><button id="togglePassword" type="button" class="btn light small" aria-pressed="false">Afficher</button></div></div>
-  <button class="btn blue" type="submit" style="width:100%">Se connecter</button>
+  <div class="field hidden" id="confirmPasswordField"><label for="confirmPassword">Confirmer le nouveau mot de passe</label><input id="confirmPassword" type="password" autocomplete="new-password"></div><button class="btn blue" type="submit" style="width:100%">Se connecter</button>
  </form>
  <button id="forgotPassword" type="button" class="btn light small">Mot de passe oublié ?</button>
  <div id="loginMsg" class="note" aria-live="polite"></div>
@@ -120,15 +120,17 @@
  document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
  $('newParcelBtn').onclick=()=>showTab('add');
  $('logout').onclick=async()=>{stopScanner();await supabase.auth.signOut();location.reload()};
- let recovering=false;
+ const recoveryParams=new URLSearchParams(location.hash.slice(1));
+ let recovering=recoveryParams.get('type')==='recovery'||new URLSearchParams(location.search).get('reset')==='1';
  $('togglePassword').onclick=()=>{const p=$('password');const show=p.type==='password';p.type=show?'text':'password';$('togglePassword').textContent=show?'Masquer':'Afficher';$('togglePassword').setAttribute('aria-pressed',String(show));};
- $('forgotPassword').onclick=async()=>{const {error}=await supabase.auth.resetPasswordForEmail(ADMIN_EMAIL,{redirectTo:location.origin+'/admin?reset=1'});$('loginMsg').textContent=error?'Erreur : '+error.message:'Lien de réinitialisation envoyé à votre adresse administrateur.';};
- function recoveryView(){recovering=true;$('appView').classList.add('hidden');$('loginView').classList.remove('hidden');$('logout').classList.add('hidden');$('email').value=ADMIN_EMAIL;$('email').readOnly=true;$('password').autocomplete='new-password';$('password').minLength=8;$('loginForm').querySelector('[type=submit]').textContent='Enregistrer le nouveau mot de passe';$('loginMsg').textContent='Choisissez un nouveau mot de passe (8 caractères minimum).';}
- if(new URLSearchParams(location.search).get('reset')==='1')recoveryView();
+ $('forgotPassword').onclick=async()=>{const {error}=await supabase.auth.resetPasswordForEmail(ADMIN_EMAIL,{redirectTo:'https://jett-link.fr/admin'});$('loginMsg').textContent=error?'Erreur : '+error.message:'Lien de réinitialisation envoyé à votre adresse administrateur.';};
+ function recoveryView(){recovering=true;$('appView').classList.add('hidden');$('loginView').classList.remove('hidden');$('logout').classList.add('hidden');$('email').value=ADMIN_EMAIL;$('email').readOnly=true;$('password').autocomplete='new-password';$('password').minLength=8;$('confirmPasswordField').classList.remove('hidden');$('confirmPassword').required=true;$('loginForm').querySelector('[type=submit]').textContent='Enregistrer le nouveau mot de passe';$('loginMsg').textContent='Choisissez un nouveau mot de passe (8 caractères minimum).';}
+ if(recovering)recoveryView();
+ if(recoveryParams.has('error')||new URLSearchParams(location.search).has('error'))$('loginMsg').textContent='Lien de réinitialisation invalide ou expiré. Demandez un nouveau lien.';
  $('loginForm').addEventListener('submit',async e=>{
   e.preventDefault();const email=$('email').value.trim().toLowerCase();$('loginMsg').textContent='Connexion en cours…';
   if(email!==ADMIN_EMAIL){$('loginMsg').textContent='Cette adresse e-mail n’est pas autorisée.';return}
-  if(recovering){const {data:{user}}=await supabase.auth.getUser();if(!user||(user.email||'').toLowerCase()!==ADMIN_EMAIL){$('loginMsg').textContent='Lien invalide ou expiré. Demandez un nouveau lien.';return;}const {error}=await supabase.auth.updateUser({password:$('password').value});if(error){$('loginMsg').textContent=error.message;return;}await supabase.auth.signOut();location.replace('/admin');return;}
+  if(recovering){if($('password').value!==$('confirmPassword').value){$('loginMsg').textContent='Les mots de passe ne correspondent pas.';return;}const {data:{user}}=await supabase.auth.getUser();if(!user||(user.email||'').toLowerCase()!==ADMIN_EMAIL){$('loginMsg').textContent='Lien invalide ou expiré. Demandez un nouveau lien.';return;}const {error}=await supabase.auth.updateUser({password:$('password').value});if(error){$('loginMsg').textContent=error.message;return;}await supabase.auth.signOut();location.replace('/admin');return;}
   const {error}=await supabase.auth.signInWithPassword({email:ADMIN_EMAIL,password:$('password').value});
   $('loginMsg').textContent=error?'Erreur : '+error.message:'Connexion réussie.';
  });
