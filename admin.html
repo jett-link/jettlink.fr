@@ -132,20 +132,24 @@
   if(email!==ADMIN_EMAIL){$('loginMsg').textContent='Cette adresse e-mail n’est pas autorisée.';return}
   if(recovering){if($('password').value!==$('confirmPassword').value){$('loginMsg').textContent='Les mots de passe ne correspondent pas.';return;}const {data:{user}}=await supabase.auth.getUser();if(!user||(user.email||'').toLowerCase()!==ADMIN_EMAIL){$('loginMsg').textContent='Lien invalide ou expiré. Demandez un nouveau lien.';return;}const {error}=await supabase.auth.updateUser({password:$('password').value});if(error){$('loginMsg').textContent=error.message;return;}await supabase.auth.signOut();location.replace('/admin');return;}
   const {error}=await supabase.auth.signInWithPassword({email:ADMIN_EMAIL,password:$('password').value});
-  $('loginMsg').textContent=error?'Erreur : '+error.message:'Connexion réussie.';
+  if(error){$('loginMsg').textContent='Erreur : '+error.message;return;}
+  recovering=false;
+  history.replaceState(null,'','/admin');
+  $('loginMsg').textContent='Connexion réussie. Ouverture du tableau de bord…';
+  try{await guard();}catch(e){$('loginMsg').textContent='Impossible d’ouvrir le tableau de bord : '+(e.message||'erreur inconnue');}
  });
  async function guard(){
   if(recovering)return;
   // Never authorize the administration from locally cached session metadata alone.
   // getUser validates the access token with Supabase Auth on every guard check.
   const {data:{user},error}=await supabase.auth.getUser();
-  if(error||!user){$('loginView').classList.remove('hidden');$('appView').classList.add('hidden');$('logout').classList.add('hidden');return}
+  if(error||!user){$('loginMsg').textContent='Session non validée. Veuillez vous reconnecter.';$('loginView').classList.remove('hidden');$('appView').classList.add('hidden');$('logout').classList.add('hidden');return}
   const email=(user.email||'').toLowerCase();
   if(email!==ADMIN_EMAIL){await supabase.auth.signOut();$('loginMsg').textContent='Accès refusé : adresse non autorisée.';$('loginView').classList.remove('hidden');return}
   $('loginView').classList.add('hidden');$('appView').classList.remove('hidden');$('logout').classList.remove('hidden');$('who').textContent=email;
   await loadData();
  }
- supabase.auth.onAuthStateChange((event)=>{if(event==='PASSWORD_RECOVERY')recoveryView();else setTimeout(guard,0)});
+ supabase.auth.onAuthStateChange((event)=>{if(event==='PASSWORD_RECOVERY')recoveryView();else if(event==='SIGNED_OUT')setTimeout(guard,0)});
  async function loadData(){
   const [p,c,d,k]=await Promise.all([
    supabase.from('admin_parcels').select('*').order('created_at',{ascending:false}).limit(500),
