@@ -1747,6 +1747,7 @@ html{scroll-padding-top:98px}
  const norm=v=>String(v||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[×]/g,'x').replace(/[^a-z0-9]+/g,' ').trim();
  const destination=()=>window.JettDestination||'guyane';
  const martPrice=it=>{
+  if(it.id==='ecran_info_large')return 216.89; // Tarif Martinique spécifique ; Guyane conserve le prix Supabase.
   let name=it.id==='lit_140'||it.id==='lit_160_medium'?it.id:(it.parent_item_id||it.id);
   const keyMap={table_manger:'table de salle a manger',micro_onde:'micro ondes',frigo:'refrigerateur',congel_coffre:'congelateur coffre',lave_linge:'lave linge',seche_linge:'seche linge',autre_electro:'autre electromenager',deco:'decoration',canape_2:'canape 2 places',canape_3:'canape 3 places',lit_140:'lit 140 x 190',lit_160_medium:'lit 160 x 190',meuble_tv:'meuble tv'};
   name=keyMap[name]||name.replace(/_/g,' ');
