@@ -956,7 +956,7 @@ html{scroll-padding-top:98px}
  const number=(id)=>Number($(id).value);
  const weight=(value)=>new Intl.NumberFormat(window.JettI18n?.lang||'fr',{minimumFractionDigits:2,maximumFractionDigits:2}).format(value)+' kg';
  const euro=(cents)=>new Intl.NumberFormat(window.JettI18n?.lang||'fr',{style:'currency',currency:'EUR'}).format(cents/100);
- const estimate=()=>{const base=price.estimate(Object.fromEntries(inputs.map(k=>[k,number(k)])));const fixed=window.JettCatalogFixed;return fixed?{...base,valid:true,requiresQuote:false,priceCents:fixed.priceCents}:base;};
+ const estimate=()=>{const base=price.estimate(Object.fromEntries(inputs.map(k=>[k,number(k)])));const fixed=window.JettCatalogFixed;return fixed?{...base,valid:true,requiresQuote:!!fixed.requiresQuote,priceCents:fixed.requiresQuote?0:fixed.priceCents}:base;};
  function refresh(){
    const result=estimate();latest=result.valid?result:null;
    $('calc-error').hidden=result.valid||inputs.every(id=>!$(id).value);
@@ -1620,7 +1620,7 @@ html{scroll-padding-top:98px}
   const locale=()=>({fr:'fr-FR',en:'en-GB',nl:'nl-NL',mq:'fr-FR',sr:'nl-NL'}[window.JettI18n?.lang]||'fr-FR');
   const euro=cents=>new Intl.NumberFormat(locale(),{style:'currency',currency:'EUR'}).format(cents/100);
   const current=()=>Object.fromEntries(measures.map(k=>[k,Number($(k)?.value)]));
-  const compute=()=>{const fixed=window.JettCatalogFixed;return fixed?{...pricing.estimate(current()),valid:true,requiresQuote:false,priceCents:fixed.priceCents}:pricing.estimate(current());};
+  const compute=()=>{const fixed=window.JettCatalogFixed;return fixed?{...pricing.estimate(current()),valid:true,requiresQuote:!!fixed.requiresQuote,priceCents:fixed.requiresQuote?0:fixed.priceCents}:pricing.estimate(current());};
   const entries=[];
   let multiPending=false;
   const maxEntries=5;
@@ -1809,7 +1809,7 @@ html{scroll-padding-top:98px}
     const size=it.size_code?({small:'Petit',medium:'Moyen',large:'Grand'}[it.size_code]||it.size_code):'';
     const b=chip('',it.id);b.classList.add('catalog-size-chip');
     const title=document.createElement('span');title.className='catalog-size-title';title.textContent=['matelas_compresse','sommier_demonte','coiffeuse','ecran_info','imprimante','outillage_manuel','outillage_electrique'].includes(activeProduct)?it.label_fr.replace(/^.*?—\s*/, ''):((activeProduct==='lit_140_type'||activeProduct==='lit_160_type')?it.label_fr.replace(/^.*?—\s*/, ''):(activeProduct==='chaise_gaming'?'Chaise gaming démontée':(activeProduct==='lit'||activeProduct==='tv'||activeProduct==='frigo'||activeProduct==='autre_electro'||activeProduct==='seche_linge')?it.label_fr.replace(/^.*?—\s*/, ''):size||baseLabelFor(it)));b.append(title);
-    const price=document.createElement('span');price.className='catalog-size-price';const listed=destination()==='martinique'?(martPrice(it)??(['bebe','literie','informatique_gaming','cuisine','bricolage','jardin'].includes(it.group_name)?Number(it.price_eur):null)):Number(it.price_eur);price.textContent=listed==null?'Sur devis':new Intl.NumberFormat(L()==='en'?'en-US':L(),{style:'currency',currency:'EUR'}).format(listed);b.append(price);
+    const price=document.createElement('span');price.className='catalog-size-price';const listed=it.id==='canape_angle'?null:destination()==='martinique'?(martPrice(it)??(['bebe','literie','informatique_gaming','cuisine','bricolage','jardin'].includes(it.group_name)?Number(it.price_eur):null)):Number(it.price_eur);price.textContent=listed==null?'Sur devis':new Intl.NumberFormat(L()==='en'?'en-US':L(),{style:'currency',currency:'EUR'}).format(listed);b.append(price);
     const indicative=document.createElement('span');indicative.className='catalog-size-indicative';indicative.style.cssText='font-size:11px;font-weight:500;line-height:1.35;color:#536776';indicative.textContent=L()==='en'?'Estimated packed weight and dimensions (approximate; vary by model).':L()==='pt'?'Peso e dimensões com embalagem indicativos (aproximados; variam conforme o modelo).':L()==='nl'?'Gewicht en afmetingen inclusief verpakking zijn indicatief (ongeveer; afhankelijk van het model).':'Poids et dimensions avec carton indicatifs (± selon le modèle).';b.append(indicative);
     chips.append(b);
    });
@@ -1826,8 +1826,9 @@ html{scroll-padding-top:98px}
   const it=items.find(i=>i.id===sel.value),note=$('catalog-note');
   chips.querySelectorAll('.catalog-size-chip,.catalog-other-chip').forEach(c=>c.setAttribute('aria-pressed',String(c.dataset.id===sel.value&&sel.value!=='')));
   if(!it){window.JettCatalogFixed=null;document.body.classList.remove('catalog-mode');if(note)note.textContent='';fire();return;}
-  const currentPrice=destination()==='martinique'?martPrice(it):Number(it.price_eur);
-  window.JettCatalogFixed=currentPrice==null?null:{id:it.id,label:cleanProductName(lab(it)),priceCents:Math.round(currentPrice*100)};
+  const quoteOnly=it.id==='canape_angle';
+  const currentPrice=quoteOnly?null:(destination()==='martinique'?martPrice(it):Number(it.price_eur));
+  window.JettCatalogFixed=quoteOnly?{id:it.id,label:cleanProductName(lab(it)),requiresQuote:true,priceCents:0}:currentPrice==null?null:{id:it.id,label:cleanProductName(lab(it)),priceCents:Math.round(currentPrice*100)};
   document.body.classList.add('catalog-mode');
   [['weight',it.std_weight_kg],['length',it.std_length_cm],['width',it.std_width_cm],['height',it.std_height_cm]].forEach(([k,v])=>{const el=$(k);if(el)el.value=Number(v);});
   fire();
@@ -1839,7 +1840,7 @@ html{scroll-padding-top:98px}
  ['weight','length','width','height'].forEach(k=>$(k)?.addEventListener('input',e=>{if(e.isTrusted)resetToOther();}));
  document.querySelectorAll('.preset-btn').forEach(b=>b.addEventListener('click',()=>setTimeout(resetToOther,0)));
  $('shipping-calculator')?.addEventListener('reset',()=>setTimeout(resetCatalog,0));
- window.addEventListener('jett:language',()=>{build();const it=items.find(i=>i.id===sel.value);if(it){window.JettCatalogFixed.label=lab(it);const n=$('catalog-note');if(n)n.textContent=cleanProductName(lab(it))+' — '+tx('note').replace('{d}',dims(it));}fire();});
+ window.addEventListener('jett:language',()=>{build();const it=items.find(i=>i.id===sel.value);if(it){if(window.JettCatalogFixed)window.JettCatalogFixed.label=lab(it);const n=$('catalog-note');if(n)n.textContent=cleanProductName(lab(it))+' — '+tx('note').replace('{d}',dims(it));}fire();});
  fetch(SB+'/rest/v1/catalog_items?select=*&active=eq.true&order=sort',{headers:{apikey:KEY}})
   .then(r=>r.ok?r.json():Promise.reject()).then(rows=>{if(!Array.isArray(rows)||!rows.length)return;items=rows;build();$('catalog-field').hidden=false;})
   .catch(()=>{});
