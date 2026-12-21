@@ -1741,7 +1741,7 @@ html{scroll-padding-top:98px}
 'commode':[44.90,120.33,194.11],'meuble tv':[44.90,129.12,216.89],
 'table basse':[44.90,75.95,130.20],'table de salle a manger':[44.90,162.64,216.89],
 'canape 2 places':[278.74],'canape 3 places':[325.39],'canape d angle':null,
-'lit 90 x 190':[131.90],'lit 90 x 200':[146.90],'lit 140 x 190':[184.34],'lit 160 x 190':[227.74]
+'lit 90 x 190':[119.90],'lit 90 x 200':[130.00],'lit 140 x 190':[184.34],'lit 160 x 190':[227.74]
  };
  const norm=v=>String(v||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[×]/g,'x').replace(/[^a-z0-9]+/g,' ').trim();
  const destination=()=>window.JettDestination||'guyane';
@@ -1778,6 +1778,14 @@ html{scroll-padding-top:98px}
  const dims=it=>`${num(it.std_weight_kg)} kg · ${num(it.std_length_cm)} × ${num(it.std_width_cm)} × ${num(it.std_height_cm)} cm`;
  function clearCatalogMeasurements(){['weight','length','width','height'].forEach(k=>{const el=$(k);if(el)el.value='';});fire();}
  function chip(text,value){const b=document.createElement('button');b.type='button';b.className='catalog-chip';b.dataset.id=value;b.textContent=text;b.setAttribute('aria-pressed',String(sel.value===value));b.addEventListener('click',()=>{const hadSelection=sel.value!=='';const deselect=value!==''&&sel.value===value;sel.value=deselect?'':value;if(deselect||(value===''&&hadSelection))clearCatalogMeasurements();apply();});return b;}
+ function priceChip(it,titleText,subText){
+  const b=chip('',it.id);b.classList.add('catalog-size-chip');
+  const title=document.createElement('span');title.className='catalog-size-title';title.textContent=titleText;b.append(title);
+  if(subText){const sub=document.createElement('span');sub.style.cssText='font-size:12px;font-weight:600;line-height:1.35;color:#2679a9';sub.textContent=subText;b.append(sub);}
+  const price=document.createElement('span');price.className='catalog-size-price';const listed=it.id==='canape_angle'?null:destination()==='martinique'?(martPrice(it)??(['bebe','literie','informatique_gaming','cuisine','bricolage','jardin'].includes(it.group_name)?Number(it.price_eur):null)):Number(it.price_eur);price.textContent=listed==null?'Sur devis':new Intl.NumberFormat(L()==='en'?'en-US':L(),{style:'currency',currency:'EUR'}).format(listed);price.style.setProperty('display','block','important');b.append(price);
+  const indicative=document.createElement('span');indicative.className='catalog-size-indicative';indicative.style.cssText='font-size:11px;font-weight:500;line-height:1.35;color:#536776';indicative.textContent=L()==='en'?'Estimated packed weight and dimensions (approximate; vary by model).':L()==='pt'?'Peso e dimensões com embalagem indicativos (aproximados; variam conforme o modelo).':L()==='nl'?'Gewicht en afmetingen inclusief verpakking zijn indicatief (ongeveer; afhankelijk van het model).':'Poids et dimensions avec carton indicatifs (± selon le modèle).';b.append(indicative);
+  return b;
+ }
  let activeGroup='',activeProduct='';
  function build(){
   const cur=sel.value;sel.replaceChildren();chips.replaceChildren();
@@ -1795,6 +1803,7 @@ html{scroll-padding-top:98px}
    arr.forEach(it=>{const key=it.parent_item_id||it.id;if(!map.has(key))map.set(key,[]);map.get(key).push(it);});
    map.forEach((variants,key)=>{
     const first=variants[0],baseLabel=({tv:'TV',frigo:'Réfrigérateur',lit:'Lit',lit_140_type:'Lit 140 × 190 cm',lit_160_type:'Lit 160 × 200 cm',autre_electro:'Autres appareils électroménagers',armoire:'Armoire',vetements:'Vêtements',seche_linge:'Sèche-linge',matelas_compresse:'Matelas',sommier_demonte:'Sommier seul',coiffeuse:'Coiffeuse en kit',poussette:'Poussette',siege_auto:'Siège auto',ecran_info:'Écran informatique',imprimante:'Imprimante',chaise_gaming:'Chaise gaming démontée',outillage_manuel:'Outillage manuel',outillage_electrique:'Outillage électrique'}[key]||cleanProductName(first.label_fr||''));
+    if(variants.length===1){const it=variants[0];const o=document.createElement('option');o.value=it.id;sel.append(o);const parts=String(baseLabel).split(/\s+—\s+/);const sub=parts.slice(1).join(' — ');chips.append(priceChip(it,parts[0],sub?sub.charAt(0).toUpperCase()+sub.slice(1):''));return;}
     const b=document.createElement('button');b.type='button';b.className='catalog-chip catalog-product-button';b.textContent=baseLabel;b.setAttribute('aria-pressed',String(activeProduct===key));
     b.addEventListener('click',()=>{const hadSelection=sel.value!=='';activeProduct=activeProduct===key?'':key;sel.value='';if(hadSelection)clearCatalogMeasurements();apply();build();});chips.append(b);
    });
