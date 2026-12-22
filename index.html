@@ -1757,8 +1757,8 @@ html{scroll-padding-top:98px}
   if(name==='deco')name='decoration';
   if(name==='autre appareil electromenager')name='autre electromenager';
   const a=MARTINIQUE[name];if(!a)return null;
-  const idx={small:0,medium:1,large:2}[it.size_code]??0;
-  return a[idx]??a[0]??null;
+  const idx={small:0,medium:1,large:2,xl:3}[it.size_code]??0;
+  return a[idx]??(idx===0?a[0]:null)??null;
  };
  window.JettDestination='guyane';
  document.querySelectorAll('#jett-destination button').forEach(btn=>btn.addEventListener('click',()=>{
@@ -1813,10 +1813,10 @@ html{scroll-padding-top:98px}
   if(activeGroup&&activeProduct){
    const heading=document.createElement('div');heading.className='catalog-stage-heading';heading.textContent=L()==='en'?'Choose a size':L()==='nl'?'Kies een formaat':'Choisissez le format';chips.append(heading);
    const variants=items.filter(i=>(i.parent_item_id||i.id)===activeProduct);
-   variants.sort((a,b)=>({small:1,medium:2,large:3}[a.size_code]||0)-({small:1,medium:2,large:3}[b.size_code]||0));
+   variants.sort((a,b)=>({small:1,medium:2,large:3,xl:4}[a.size_code]||0)-({small:1,medium:2,large:3,xl:4}[b.size_code]||0));
    variants.forEach(it=>{
     const o=document.createElement('option');o.value=it.id;sel.append(o);
-    const size=it.size_code?({small:'Petit',medium:'Moyen',large:'Grand'}[it.size_code]||it.size_code):'';
+    const size=it.size_code?({small:'Petit',medium:'Moyen',large:'Grand',xl:'Très grand'}[it.size_code]||it.size_code):'';
     const b=chip('',it.id);b.classList.add('catalog-size-chip');
     const title=document.createElement('span');title.className='catalog-size-title';title.textContent=['matelas_compresse','sommier_demonte','coiffeuse','ecran_info','imprimante','outillage_manuel','outillage_electrique'].includes(activeProduct)?it.label_fr.replace(/^.*?—\s*/, ''):((activeProduct==='lit_140_type'||activeProduct==='lit_160_type')?it.label_fr.replace(/^.*?—\s*/, ''):(activeProduct==='chaise_gaming'?'Chaise gaming démontée':(activeProduct==='lit'||activeProduct==='tv'||activeProduct==='frigo'||activeProduct==='autre_electro'||activeProduct==='seche_linge')?it.label_fr.replace(/^.*?—\s*/, ''):size||baseLabelFor(it)));b.append(title);
     const price=document.createElement('span');price.className='catalog-size-price';const listed=it.id==='canape_angle'?null:destination()==='martinique'?(martPrice(it)??(['bebe','literie','informatique_gaming','cuisine','bricolage','jardin'].includes(it.group_name)?Number(it.price_eur):null)):Number(it.price_eur);price.textContent=listed==null?'Sur devis':new Intl.NumberFormat(L()==='en'?'en-US':L(),{style:'currency',currency:'EUR'}).format(listed);b.append(price);
