@@ -685,7 +685,7 @@ html{scroll-padding-top:98px}
   ]);
   /* Grille Martinique : prix Guyane + TVA 8,5 % + marge, fixée avec JETT LINK. */
   const bandsMQ = Object.freeze([
-    {max:1, priceCents:1700}, {max:3, priceCents:2490}, {max:5, priceCents:4500}, {max:7, priceCents:5790}, {max:10, priceCents:8390}, {max:13, priceCents:10890}, {max:15, priceCents:12490}, {max:17, priceCents:14190}, {max:20, priceCents:16690}, {max:23, priceCents:19190}, {max:25, priceCents:20890}, {max:27, priceCents:22590}, {max:30, priceCents:25090}, {max:50, priceCents:41790}, {max:70, priceCents:58490}, {max:100, priceCents:83490}, {max:150, priceCents:125290}, {max:200, priceCents:167090}, {max:300, priceCents:250590}
+    {max:1, priceCents:1700}, {max:3, priceCents:2490}, {max:5, priceCents:4500}, {max:7, priceCents:5390}, {max:10, priceCents:7590}, {max:13, priceCents:9890}, {max:15, priceCents:11390}, {max:17, priceCents:12900}, {max:20, priceCents:15190}, {max:23, priceCents:17490}, {max:25, priceCents:18990}, {max:27, priceCents:20490}, {max:30, priceCents:22790}, {max:50, priceCents:37990}, {max:70, priceCents:53190}, {max:100, priceCents:75990}, {max:150, priceCents:113990}, {max:200, priceCents:151890}, {max:300, priceCents:227890}
   ]);
   const activeBands = () => ((typeof globalThis!=='undefined' && globalThis.JettDestination==='martinique') ? bandsMQ : bands);
   const formatPrice = cents => new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(cents/100);
