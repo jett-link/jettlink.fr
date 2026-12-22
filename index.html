@@ -1728,7 +1728,7 @@ html{scroll-padding-top:98px}
  const SB='https://uysplffdmchiahewecds.supabase.co',KEY='sb_publishable_ky-VAWZ1vkRKfmPt7W3b_A_rII9fGw4';
  const $=id=>document.getElementById(id);const sel=$('catalog-select'),chips=$('catalog-chips');if(!sel||!chips)return;
  const MARTINIQUE={
-'accessoires':[18.55,38.08,61.74],'vetements':[18.55,38.08,61.74],'decoration':[56.60,70.51,90.59],
+'accessoires':[20.90,45.00,86.90],'vetements':[20.90,45.00,86.90],'decoration':[56.60,70.51,90.59],
 'autre electromenager':[43.29,64.99,84.90],'micro ondes':[45.90,97.65,145.28],'four':[45.90,119.35,232.08],
 'refrigerateur':[124.78,263.55,472.95],'congelateur coffre':[162.64,238.59,380.73],
 'lave linge':[176.75,249.44,357.94],'seche linge':[162.64,249.44,325.39],
@@ -1781,7 +1781,7 @@ html{scroll-padding-top:98px}
   const title=document.createElement('span');title.className='catalog-size-title';title.textContent=titleText;b.append(title);
   if(subText){const sub=document.createElement('span');sub.style.cssText='font-size:12px;font-weight:600;line-height:1.35;color:#2679a9';sub.textContent=subText;b.append(sub);}
   const price=document.createElement('span');price.className='catalog-size-price';const listed=it.id==='canape_angle'?null:destination()==='martinique'?(martPrice(it)??(['bebe','literie','informatique_gaming','cuisine','bricolage','jardin'].includes(it.group_name)?Number(it.price_eur):null)):Number(it.price_eur);price.textContent=listed==null?'Sur devis':new Intl.NumberFormat(L()==='en'?'en-US':L(),{style:'currency',currency:'EUR'}).format(listed);b.append(price);
-  const indicative=document.createElement('span');indicative.className='catalog-size-indicative';indicative.style.cssText='font-size:11px;font-weight:500;line-height:1.35;color:#536776';indicative.textContent=L()==='en'?'Estimated packed weight and dimensions (approximate; vary by model).':L()==='pt'?'Peso e dimensões com embalagem indicativos (aproximados; variam conforme o modelo).':L()==='nl'?'Gewicht en afmetingen inclusief verpakking zijn indicatief (ongeveer; afhankelijk van het model).':'Poids et dimensions avec carton indicatifs (± selon le modèle).';b.append(indicative);
+  const indicative=document.createElement('span');indicative.className='catalog-size-indicative';indicative.style.cssText='font-size:11px;font-weight:500;line-height:1.35;color:#536776';indicative.textContent=L()==='en'?'Estimated packed weight and dimensions (approximate; vary by model).':L()==='pt'?'Peso e dimensões com embalagem indicativos (aproximados; variam conforme o modelo).':L()==='nl'?'Gewicht en afmetingen inclusief verpakking zijn indicatief (ongeveer; afhankelijk van het model).':'Poids et dimensions avec carton indicatifs (± selon le modèle).';if(!['vetements','accessoires'].includes(it.group_name))b.append(indicative);
   return b;
  }
  let activeGroup='',activeProduct='';
@@ -1797,7 +1797,8 @@ html{scroll-padding-top:98px}
   groups.forEach(g=>{if(items.some(i=>i.group_name===g))groupBtn(g);});
   const autoButton=document.createElement('button');autoButton.type='button';autoButton.className='catalog-chip catalog-category-chip';autoButton.textContent=L()==='en'?'Car parts':L()==='pt'?'Peças automóveis':L()==='nl'?'Auto-onderdelen':'Pièces automobiles';autoButton.addEventListener('click',()=>window.JettAutoPartsOpen?.());chips.append(autoButton);
   if(activeGroup){const ks=new Set(items.filter(i=>i.group_name===activeGroup).map(i=>i.parent_item_id||i.id));if(ks.size===1&&items.filter(i=>i.group_name===activeGroup).length>1)activeProduct=[...ks][0];}
-  if(activeGroup&&!(activeGroup==='autre_electro'&&activeProduct==='autre_electro')){
+  const singleProd=activeGroup&&new Set(items.filter(i=>i.group_name===activeGroup).map(i=>i.parent_item_id||i.id)).size===1&&items.filter(i=>i.group_name===activeGroup).length>1;
+  if(activeGroup&&!singleProd){
    const heading=document.createElement('div');heading.className='catalog-stage-heading';heading.textContent=activeGroup==='autre_electro'?(L()==='en'?'Enter your appliance dimensions':L()==='nl'?'Vul de afmetingen van uw apparaat in':L()==='pt'?'Indique as dimensões do seu aparelho':'Saisissez les dimensions de votre appareil'):(L()==='en'?'Choose an item':L()==='nl'?'Kies een artikel':L()==='pt'?'Escolha o seu artigo':'Choisissez votre objet');chips.append(heading);
    const arr=items.filter(i=>i.group_name===activeGroup),map=new Map();
    arr.forEach(it=>{const key=it.parent_item_id||it.id;if(!map.has(key))map.set(key,[]);map.get(key).push(it);});
@@ -1816,9 +1817,9 @@ html{scroll-padding-top:98px}
     const o=document.createElement('option');o.value=it.id;sel.append(o);
     const size=it.size_code?(({fr:{small:'Petit',medium:'Moyen',large:'Grand',xl:'Très grand'},en:{small:'Small',medium:'Medium',large:'Large',xl:'Extra large'},nl:{small:'Klein',medium:'Middel',large:'Groot',xl:'Extra groot'},pt:{small:'Pequeno',medium:'Médio',large:'Grande',xl:'Extra grande'}}[L()]||{})[it.size_code]||it.size_code):'';
     const b=chip('',it.id);b.classList.add('catalog-size-chip');
-    const title=document.createElement('span');title.className='catalog-size-title';title.textContent=['matelas_compresse','sommier_demonte','coiffeuse','ecran_info','imprimante','outillage_manuel','outillage_electrique'].includes(activeProduct)?lab(it).replace(/^.*?—\s*/, ''):((activeProduct==='lit_140_type'||activeProduct==='lit_160_type')?lab(it).replace(/^.*?—\s*/, ''):(activeProduct==='chaise_gaming'?lab(it):(activeProduct==='lit'||activeProduct==='tv'||activeProduct==='frigo'||activeProduct==='autre_electro'||activeProduct==='seche_linge')?lab(it).replace(/^.*?—\s*/, ''):size||baseLabelFor(it)));b.append(title);
+    const title=document.createElement('span');title.className='catalog-size-title';title.textContent=['matelas_compresse','sommier_demonte','coiffeuse','ecran_info','imprimante','outillage_manuel','outillage_electrique','vetements','accessoires'].includes(activeProduct)?lab(it).replace(/^.*?—\s*/, ''):((activeProduct==='lit_140_type'||activeProduct==='lit_160_type')?lab(it).replace(/^.*?—\s*/, ''):(activeProduct==='chaise_gaming'?lab(it):(activeProduct==='lit'||activeProduct==='tv'||activeProduct==='frigo'||activeProduct==='autre_electro'||activeProduct==='seche_linge')?lab(it).replace(/^.*?—\s*/, ''):size||baseLabelFor(it)));b.append(title);
     const price=document.createElement('span');price.className='catalog-size-price';const listed=it.id==='canape_angle'?null:destination()==='martinique'?(martPrice(it)??(['bebe','literie','informatique_gaming','cuisine','bricolage','jardin'].includes(it.group_name)?Number(it.price_eur):null)):Number(it.price_eur);price.textContent=listed==null?'Sur devis':new Intl.NumberFormat(L()==='en'?'en-US':L(),{style:'currency',currency:'EUR'}).format(listed);b.append(price);
-    const indicative=document.createElement('span');indicative.className='catalog-size-indicative';indicative.style.cssText='font-size:11px;font-weight:500;line-height:1.35;color:#536776';indicative.textContent=L()==='en'?'Estimated packed weight and dimensions (approximate; vary by model).':L()==='pt'?'Peso e dimensões com embalagem indicativos (aproximados; variam conforme o modelo).':L()==='nl'?'Gewicht en afmetingen inclusief verpakking zijn indicatief (ongeveer; afhankelijk van het model).':'Poids et dimensions avec carton indicatifs (± selon le modèle).';b.append(indicative);
+    const indicative=document.createElement('span');indicative.className='catalog-size-indicative';indicative.style.cssText='font-size:11px;font-weight:500;line-height:1.35;color:#536776';indicative.textContent=L()==='en'?'Estimated packed weight and dimensions (approximate; vary by model).':L()==='pt'?'Peso e dimensões com embalagem indicativos (aproximados; variam conforme o modelo).':L()==='nl'?'Gewicht en afmetingen inclusief verpakking zijn indicatief (ongeveer; afhankelijk van het model).':'Poids et dimensions avec carton indicatifs (± selon le modèle).';if(!['vetements','accessoires'].includes(it.group_name))b.append(indicative);
     chips.append(b);
    });
   }
@@ -1840,7 +1841,7 @@ html{scroll-padding-top:98px}
   document.body.classList.add('catalog-mode');
   [['weight',it.std_weight_kg],['length',it.std_length_cm],['width',it.std_width_cm],['height',it.std_height_cm]].forEach(([k,v])=>{const el=$(k);if(el)el.value=Number(v);});
   fire();
-  if(note)note.textContent=cleanProductName(lab(it))+' — '+tx('note').replace('{d}',dims(it));
+  if(note)note.textContent=['vetements','accessoires'].includes(it.group_name)?'':cleanProductName(lab(it))+' — '+tx('note').replace('{d}',dims(it));
  }
  window.JettCatalog={fixedText:()=>window.JettCatalogFixed?tx('fixed')+' '+window.JettCatalogFixed.label:'',lineText:()=>window.JettCatalogFixed?tx('line'):''};
  const resetToOther=()=>{if(sel.value!==''){sel.value='';apply();}};
@@ -1848,7 +1849,7 @@ html{scroll-padding-top:98px}
  ['weight','length','width','height'].forEach(k=>$(k)?.addEventListener('input',e=>{if(e.isTrusted)resetToOther();}));
  document.querySelectorAll('.preset-btn').forEach(b=>b.addEventListener('click',()=>setTimeout(resetToOther,0)));
  $('shipping-calculator')?.addEventListener('reset',()=>setTimeout(resetCatalog,0));
- window.addEventListener('jett:language',()=>{build();const it=items.find(i=>i.id===sel.value);if(it){if(window.JettCatalogFixed)window.JettCatalogFixed.label=lab(it);const n=$('catalog-note');if(n)n.textContent=cleanProductName(lab(it))+' — '+tx('note').replace('{d}',dims(it));}fire();});
+ window.addEventListener('jett:language',()=>{build();const it=items.find(i=>i.id===sel.value);if(it){if(window.JettCatalogFixed)window.JettCatalogFixed.label=lab(it);const n=$('catalog-note');if(n)n.textContent=['vetements','accessoires'].includes(it.group_name)?'':cleanProductName(lab(it))+' — '+tx('note').replace('{d}',dims(it));}fire();});
  fetch(SB+'/rest/v1/catalog_items?select=*&active=eq.true&order=sort',{headers:{apikey:KEY}})
   .then(r=>r.ok?r.json():Promise.reject()).then(rows=>{if(!Array.isArray(rows)||!rows.length)return;items=rows;build();$('catalog-field').hidden=false;})
   .catch(()=>{});
