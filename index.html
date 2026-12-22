@@ -1740,7 +1740,7 @@ html{scroll-padding-top:98px}
 'commode':[44.90,120.33,194.11],'meuble tv':[44.90,129.12,216.89],
 'table basse':[44.90,75.95,130.20],'table de salle a manger':[44.90,162.64,216.89],
 'canape 2 places':[278.74],'canape 3 places':[325.39],'canape d angle':null,
-'poussette':[69.90,109.90,159.90],'siege auto':[39.00,107.30,143.10],'chaise haute':[41.65,71.49,119.23],'lit parapluie standard':[69.00],'outillage manuel':[27.02,43.29,64.99],'outillage electrique':[43.29,64.99,97.54],'ecran info':[54.14,107.42,216.89],'imprimante':[43.29,null,260.00],'matelas compresse':[54.14,108.39,151.79],'lit 90 x 190':[109.90],'lit 90 x 200':[119.90],'lit 140 x 190':[149.90],'lit 160 x 190':[199.90]
+'poussette':[69.90,109.90,159.90],'siege auto':[39.00,107.30,143.10],'chaise haute':[41.65,71.49,119.23],'lit parapluie standard':[69.00],'outillage manuel':[27.02,43.29,64.99],'outillage electrique':[43.29,64.99,97.54],'ecran info':[54.14,107.42,216.89],'imprimante':[35.00,null,260.00],'matelas compresse':[54.14,108.39,151.79],'lit 90 x 190':[109.90],'lit 90 x 200':[119.90],'lit 140 x 190':[149.90],'lit 160 x 190':[199.90]
  };
  const norm=v=>String(v||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[×]/g,'x').replace(/[^a-z0-9]+/g,' ').trim();
  const destination=()=>window.JettDestination||'guyane';
@@ -1800,25 +1800,25 @@ html{scroll-padding-top:98px}
   groups.forEach(g=>{if(items.some(i=>i.group_name===g))groupBtn(g);});
   const autoButton=document.createElement('button');autoButton.type='button';autoButton.className='catalog-chip catalog-category-chip';autoButton.textContent=L()==='en'?'Car parts':L()==='pt'?'Peças automóveis':L()==='nl'?'Auto-onderdelen':'Pièces automobiles';autoButton.addEventListener('click',()=>window.JettAutoPartsOpen?.());chips.append(autoButton);
   if(activeGroup){
-   const heading=document.createElement('div');heading.className='catalog-stage-heading';heading.textContent=activeGroup==='autre_electro'?(L()==='en'?'Enter your appliance dimensions':L()==='nl'?'Vul de afmetingen van uw apparaat in':'Saisissez les dimensions de votre appareil'):(L()==='en'?'Choose an item':L()==='nl'?'Kies een artikel':'Choisissez votre objet');chips.append(heading);
+   const heading=document.createElement('div');heading.className='catalog-stage-heading';heading.textContent=activeGroup==='autre_electro'?(L()==='en'?'Enter your appliance dimensions':L()==='nl'?'Vul de afmetingen van uw apparaat in':L()==='pt'?'Indique as dimensões do seu aparelho':'Saisissez les dimensions de votre appareil'):(L()==='en'?'Choose an item':L()==='nl'?'Kies een artikel':L()==='pt'?'Escolha o seu artigo':'Choisissez votre objet');chips.append(heading);
    const arr=items.filter(i=>i.group_name===activeGroup),map=new Map();
    arr.forEach(it=>{const key=it.parent_item_id||it.id;if(!map.has(key))map.set(key,[]);map.get(key).push(it);});
    map.forEach((variants,key)=>{
-    const first=variants[0],baseLabel=({tv:'TV',frigo:'Réfrigérateur',lit:'Lit',lit_140_type:'Lit 140 × 190 cm',lit_160_type:'Lit 160 × 200 cm',autre_electro:'Autres appareils électroménagers',armoire:'Armoire',vetements:'Vêtements',seche_linge:'Sèche-linge',matelas_compresse:'Matelas',sommier_demonte:'Sommier seul',coiffeuse:'Coiffeuse en kit',poussette:'Poussette',siege_auto:'Siège auto',ecran_info:'Écran informatique',imprimante:'Imprimante',chaise_gaming:'Chaise gaming démontée',outillage_manuel:'Outillage manuel',outillage_electrique:'Outillage électrique'}[key]||cleanProductName(first.label_fr||''));
+    const first=variants[0],baseLabelFr=({tv:'TV',frigo:'Réfrigérateur',lit:'Lit',lit_140_type:'Lit 140 × 190 cm',lit_160_type:'Lit 160 × 200 cm',autre_electro:'Autres appareils électroménagers',armoire:'Armoire',vetements:'Vêtements',seche_linge:'Sèche-linge',matelas_compresse:'Matelas',sommier_demonte:'Sommier seul',coiffeuse:'Coiffeuse en kit',poussette:'Poussette',siege_auto:'Siège auto',ecran_info:'Écran informatique',imprimante:'Imprimante',chaise_gaming:'Chaise gaming démontée',outillage_manuel:'Outillage manuel',outillage_electrique:'Outillage électrique'}[key]||cleanProductName(first.label_fr||''));const baseLabel=L()==='fr'?baseLabelFr:(key==='autre_electro'?({en:'Other household appliances',nl:'Andere huishoudtoestellen',pt:'Outros eletrodomésticos'}[L()]||baseLabelFr):(variants.length>1?String(lab(first)).split(/\s+—\s+/)[0]:String(lab(first))));
     if(variants.length===1){const it=variants[0];const o=document.createElement('option');o.value=it.id;sel.append(o);const parts=String(baseLabel).split(/\s+—\s+/);const sub=parts.slice(1).join(' — ');chips.append(priceChip(it,parts[0],sub?sub.charAt(0).toUpperCase()+sub.slice(1):''));return;}
     const b=document.createElement('button');b.type='button';b.className='catalog-chip catalog-product-button';b.textContent=baseLabel;b.setAttribute('aria-pressed',String(activeProduct===key));
     b.addEventListener('click',()=>{const hadSelection=sel.value!=='';activeProduct=activeProduct===key?'':key;sel.value='';if(hadSelection)clearCatalogMeasurements();apply();build();});chips.append(b);
    });
   }
   if(activeGroup&&activeProduct){
-   const heading=document.createElement('div');heading.className='catalog-stage-heading';heading.textContent=L()==='en'?'Choose a size':L()==='nl'?'Kies een formaat':'Choisissez le format';chips.append(heading);
+   const heading=document.createElement('div');heading.className='catalog-stage-heading';heading.textContent=L()==='en'?'Choose a size':L()==='nl'?'Kies een formaat':L()==='pt'?'Escolha o tamanho':'Choisissez le format';chips.append(heading);
    const variants=items.filter(i=>(i.parent_item_id||i.id)===activeProduct);
    variants.sort((a,b)=>({small:1,medium:2,large:3,xl:4}[a.size_code]||0)-({small:1,medium:2,large:3,xl:4}[b.size_code]||0));
    variants.forEach(it=>{
     const o=document.createElement('option');o.value=it.id;sel.append(o);
-    const size=it.size_code?({small:'Petit',medium:'Moyen',large:'Grand',xl:'Très grand'}[it.size_code]||it.size_code):'';
+    const size=it.size_code?(({fr:{small:'Petit',medium:'Moyen',large:'Grand',xl:'Très grand'},en:{small:'Small',medium:'Medium',large:'Large',xl:'Extra large'},nl:{small:'Klein',medium:'Middel',large:'Groot',xl:'Extra groot'},pt:{small:'Pequeno',medium:'Médio',large:'Grande',xl:'Extra grande'}}[L()]||{})[it.size_code]||it.size_code):'';
     const b=chip('',it.id);b.classList.add('catalog-size-chip');
-    const title=document.createElement('span');title.className='catalog-size-title';title.textContent=['matelas_compresse','sommier_demonte','coiffeuse','ecran_info','imprimante','outillage_manuel','outillage_electrique'].includes(activeProduct)?(activeProduct==='imprimante'?lab(it):it.label_fr).replace(/^.*?—\s*/, ''):((activeProduct==='lit_140_type'||activeProduct==='lit_160_type')?it.label_fr.replace(/^.*?—\s*/, ''):(activeProduct==='chaise_gaming'?'Chaise gaming démontée':(activeProduct==='lit'||activeProduct==='tv'||activeProduct==='frigo'||activeProduct==='autre_electro'||activeProduct==='seche_linge')?it.label_fr.replace(/^.*?—\s*/, ''):size||baseLabelFor(it)));b.append(title);
+    const title=document.createElement('span');title.className='catalog-size-title';title.textContent=['matelas_compresse','sommier_demonte','coiffeuse','ecran_info','imprimante','outillage_manuel','outillage_electrique'].includes(activeProduct)?lab(it).replace(/^.*?—\s*/, ''):((activeProduct==='lit_140_type'||activeProduct==='lit_160_type')?lab(it).replace(/^.*?—\s*/, ''):(activeProduct==='chaise_gaming'?lab(it):(activeProduct==='lit'||activeProduct==='tv'||activeProduct==='frigo'||activeProduct==='autre_electro'||activeProduct==='seche_linge')?lab(it).replace(/^.*?—\s*/, ''):size||baseLabelFor(it)));b.append(title);
     const price=document.createElement('span');price.className='catalog-size-price';const listed=it.id==='canape_angle'?null:destination()==='martinique'?(martPrice(it)??(['bebe','literie','informatique_gaming','cuisine','bricolage','jardin'].includes(it.group_name)?Number(it.price_eur):null)):Number(it.price_eur);price.textContent=listed==null?'Sur devis':new Intl.NumberFormat(L()==='en'?'en-US':L(),{style:'currency',currency:'EUR'}).format(listed);b.append(price);
     const indicative=document.createElement('span');indicative.className='catalog-size-indicative';indicative.style.cssText='font-size:11px;font-weight:500;line-height:1.35;color:#536776';indicative.textContent=L()==='en'?'Estimated packed weight and dimensions (approximate; vary by model).':L()==='pt'?'Peso e dimensões com embalagem indicativos (aproximados; variam conforme o modelo).':L()==='nl'?'Gewicht en afmetingen inclusief verpakking zijn indicatief (ongeveer; afhankelijk van het model).':'Poids et dimensions avec carton indicatifs (± selon le modèle).';b.append(indicative);
     chips.append(b);
@@ -1830,7 +1830,7 @@ html{scroll-padding-top:98px}
   chips.querySelectorAll('.catalog-size-chip,.catalog-other-chip').forEach(c=>c.setAttribute('aria-pressed',String(c.dataset.id===sel.value&&sel.value!=='')));
   const lb=$('catalog-label');if(lb)lb.textContent=tx('label');
  }
- function baseLabelFor(it){return cleanProductName(it.label_fr||'');}
+ function baseLabelFor(it){return L()==='fr'?cleanProductName(it.label_fr||''):String(lab(it)).split(/\s+—\s+/)[0];}
  const fire=()=>$('weight')?.dispatchEvent(new Event('input',{bubbles:true}));
  function apply(){
   const it=items.find(i=>i.id===sel.value),note=$('catalog-note');
