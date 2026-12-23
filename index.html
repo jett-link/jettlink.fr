@@ -515,6 +515,19 @@ html{scroll-padding-top:98px}
 /* Les prix restent calculés dans le récapitulatif, jamais dans les bulles de format. */
 #catalog-chips .catalog-size-chip .catalog-size-price{display:none!important}
 </style>
+<style id="catalog-value-style">
+#catalog-value{margin:14px 0;padding:16px;border:2px solid #1b6689;border-radius:12px;background:#edf6fa}
+#catalog-value[hidden]{display:none}
+#catalog-value label{display:block;font-weight:800;font-size:16px;color:#123a56;margin-bottom:8px}
+#catalog-value .catalog-value-row{display:flex;align-items:center;gap:10px;max-width:240px;font-weight:800;font-size:18px;color:#123a56}
+#catalog-value input{flex:1;min-width:0;width:100%;min-height:48px;padding:10px 12px;border:1px solid #6d9db8;border-radius:10px;font-size:18px;background:#fff;color:#123a56}
+#catalog-value small{display:block;margin-top:8px;font-size:13px;line-height:1.45;color:#315c76}
+#catalog-value p{margin:10px 0 0;font-size:14px;font-weight:700;line-height:1.45;color:#1d6b45}
+#catalog-value p:empty{display:none}
+#catalog-value p[data-state="over"]{color:#a13a1c}
+#catalog-value .btn{margin-top:12px}
+#catalog-value .btn[hidden]{display:none}
+</style>
 <style id="remove-account-benefits-panel">.account-layout{grid-template-columns:minmax(0,1fr)!important}.account-widget{grid-column:1!important;grid-row:1!important;max-width:760px;width:100%;margin-inline:auto}</style>
 <style id="hero-slogan-style">
 .hero h1{font-size:clamp(34px,3.7vw,52px);letter-spacing:-2.2px;line-height:1.14;margin-bottom:16px}
@@ -711,7 +724,8 @@ html{scroll-padding-top:98px}
       priceCents:found?found.priceCents:null,
       requiresQuote:!found};
     const fx=(typeof globalThis!=='undefined')?globalThis.JettCatalogFixed:null;
-    if(fx&&fx.priceCents>0){out.priceCents=fx.priceCents;out.requiresQuote=false;out.fixed=true;if(out.upper===null)out.upper=300;}
+    if(fx&&fx.requiresQuote){out.priceCents=0;out.requiresQuote=true;out.fixed=true;}
+    else if(fx&&fx.priceCents>0){out.priceCents=fx.priceCents;out.requiresQuote=false;out.fixed=true;if(out.upper===null)out.upper=300;}
     return out;
   }
   return Object.freeze({bands, estimate, formatPrice, formatWeight});
@@ -1039,7 +1053,9 @@ html{scroll-padding-top:98px}
  const SUPABASE_PUBLISHABLE_KEY='sb_publishable_ky-VAWZ1vkRKfmPt7W3b_A_rII9fGw4'; /* clé publique : protégée par les règles RLS de la base */
  async function saveQuote(d){
   const ref='JL-'+new Date().toISOString().slice(2,10).replace(/-/g,'')+'-'+Array.from(crypto.getRandomValues(new Uint8Array(4)),b=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[b%31]).join('');
-  const parcels=(d.multi_parcels&&d.multi_parcels.length?d.multi_parcels:[{weight:d.weight,length:d.length,width:d.width,height:d.height,item:window.JettCatalogFixed?.id||null}]);
+  const parcels=(d.multi_parcels&&d.multi_parcels.length?d.multi_parcels:[{weight:d.weight,length:d.length,width:d.width,height:d.height,item:window.JettCatalogFixed?.id||null,value:window.JettCatalogFixed?.paid||null}]);
+  const declared=parcels.map((p,i)=>p.value?`colis ${i+1} : ${p.value} €`:'').filter(Boolean).join(', ');
+  if(declared){const add='\nPrix d’achat déclaré — '+declared;d.description=String(d.description||'').slice(0,Math.max(0,499-add.length))+add;}
   const ms=window.JettMultiQuote?.summary?.();
   const est=ms?(ms.custom?null:ms.cents):(()=>{const e=calc();return e.valid&&!e.requiresQuote?e.priceCents:null;})();
   const row={reference:ref,first_name:d.first_name,last_name:d.last_name,email:d.email,phone:d.phone,description:d.description,parcels,estimate_cents:est,lang:window.JettI18n?.lang||'fr'};
@@ -1077,6 +1093,7 @@ html{scroll-padding-top:98px}
     if(!verified || verified.email.toLowerCase()!==p.email.toLowerCase()) throw Error(t('accountRequired'));
     if(!state.settings?.payments_enabled)throw Error(t('paymentsOff'));
     if(result.requiresQuote&&!(window.JettMultiQuote?.orderParcels||[]).length)throw Error(t('overWeight'));
+    if(window.JettCatalogFixed?.needsValue&&!(window.JettMultiQuote?.orderParcels||[]).length){window.JettCatalog?.askValue?.();throw Error(window.JettCatalog?.valueMessage?.()||t('needCalculator'));}
     const provider=form.querySelector('input[name="pay-method"]:checked')?.value;
     if(provider==='paypal'&&!state.settings.paypal_enabled)throw Error(t('paypalOff'));
     if(provider==='stripe'&&!state.settings.stripe_enabled)throw Error(t('stripeOff'));
@@ -1635,7 +1652,7 @@ html{scroll-padding-top:98px}
     const a=$('price-amount'),c=$('price-caption'),b=$('tariff-band'),r=$('price-breakdown-base');
     const selected=compute();if(a)a.textContent=v;if(c)c.textContent='TOTAL DE VOTRE ESTIMATION';if(b)b.textContent=m.count+' article(s) ajouté(s)';
     if(r){const selected=compute();r.textContent=!selected.valid?'—':selected.requiresQuote?label('quoteNeeded','Sur devis'):euro(selected.priceCents);const sp=r.previousElementSibling;if(sp)sp.textContent=window.JettCatalogFixed?.label||'Prix de l’article sélectionné';}
-  },summary(){if(!entries.length)return null;let cents=0,custom=false;entries.forEach(e=>{if(e.quote.requiresQuote)custom=true;else cents+=e.quote.priceCents;});return{cents,custom,count:entries.length};},get orderParcels(){return entries.map(({weight,length,width,height,item})=>({weight,length,width,height,item}));},get parcels(){return multiPending?entries.map(({weight,length,width,height,item})=>({weight,length,width,height,item})):[];},clear(){entries.length=0;multiPending=false;renderList();}};
+  },summary(){if(!entries.length)return null;let cents=0,custom=false;entries.forEach(e=>{if(e.quote.requiresQuote)custom=true;else cents+=e.quote.priceCents;});return{cents,custom,count:entries.length};},get orderParcels(){return entries.map(({weight,length,width,height,item,value})=>({weight,length,width,height,item,value}));},get parcels(){return multiPending?entries.map(({weight,length,width,height,item,value})=>({weight,length,width,height,item,value})):[];},clear(){entries.length=0;multiPending=false;renderList();}};
   const label=(key,fallback)=>{const s=tr(key);return s===key?fallback:s;};
   function updateSummary(){
     const result=compute(),amount=$('price-breakdown-base');
@@ -1678,7 +1695,8 @@ html{scroll-padding-top:98px}
   add?.addEventListener('click',()=>{
     const quote=compute();
     if(!quote.valid||entries.length>=maxEntries){window.JettUi?.showToast(label('multiInvalid','Vérifiez les mesures du colis.'));return;}
-    entries.push({...current(),quote,item:window.JettCatalogFixed?.id||null,itemLabel:window.JettCatalogFixed?.label||''});multiPending=false;renderList();
+    if(window.JettCatalogFixed?.needsValue){window.JettUi?.showToast(window.JettCatalog.valueMessage());window.JettCatalog.askValue();return;}
+    entries.push({...current(),quote,value:window.JettCatalogFixed?.paid||null,item:window.JettCatalogFixed?.id||null,itemLabel:window.JettCatalogFixed?.label||''});multiPending=false;renderList();
     window.JettUi?.showToast(label('multiAdded','Colis ajouté à la simulation.'));
   });
   request?.addEventListener('click',()=>{
@@ -1720,12 +1738,15 @@ html{scroll-padding-top:98px}
   const email=window.JettAccount?.current?.email||'';
   if(!$('calculator-dimensions-consent')?.checked){say(window.JettI18n?.t('dimensionConsentRequired')||'Veuillez confirmer la vérification du poids et des dimensions avant de payer.');return;}
   if(!parcels.every(p=>[p.weight,p.length,p.width,p.height].every(n=>Number.isFinite(n)&&n>0))){say('Choisissez d’abord ce que vous envoyez, ou saisissez les mesures.');return;}
+  const fixed=window.JettCatalogFixed,several=(mq?.orderParcels||[]).length>0;
+  if(!several&&fixed?.needsValue){say(window.JettCatalog.valueMessage());window.JettCatalog.askValue();return;}
+  if(several?mq.summary()?.custom:fixed?.requiresQuote){say(window.JettCatalog?.quoteMessage?.()||'Cet envoi se fait sur devis.');return;}
   const old=btn.firstElementChild.textContent;btn.disabled=true;btn.firstElementChild.textContent='…';
   try{
    const r=await fetch(URL_,{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY},body:JSON.stringify({parcels,email,destination:window.JettDestination||'guyane',dimensions_confirmed:true})});
    const o=await r.json().catch(()=>({}));
    if(r.ok&&o.url){window.location.href=o.url;return;}
-   say(o.error==='quote_required'?'Ce colis dépasse 300 kg facturables : demandez un devis.':o.error==='stripe_not_configured'?'Le paiement en ligne n’est pas encore activé. Demandez un devis ou contactez-nous.':'Paiement momentanément indisponible. Réessayez dans un instant.');
+   say(o.error==='quote_required'?'Cet envoi se fait sur devis : envoyez-nous votre demande.':o.error==='stripe_not_configured'?'Le paiement en ligne n’est pas encore activé. Demandez un devis ou contactez-nous.':'Paiement momentanément indisponible. Réessayez dans un instant.');
   }catch{say('Paiement momentanément indisponible. Réessayez dans un instant.');}
   finally{btn.disabled=false;btn.firstElementChild.textContent=old;}
  });
@@ -1840,25 +1861,49 @@ html{scroll-padding-top:98px}
  }
  function baseLabelFor(it){return L()==='fr'?cleanProductName(it.label_fr||''):String(lab(it)).split(/\s+—\s+/)[0];}
  const fire=()=>$('weight')?.dispatchEvent(new Event('input',{bubbles:true}));
+ /* Prix d'achat demandé pour les objets qui ont une limite (catalog_items.max_purchase_eur) : au-dessus, devis obligatoire. */
+ const VT={
+  fr:{ask:'Combien avez-vous payé cette télé ?',hint:'Prix en euros, écrit sur votre facture. Paiement en ligne jusqu’à {m}.',need:'Indiquez d’abord le prix d’achat de votre télé.',over:'Au-dessus de {m} d’achat, cet envoi se fait sur devis. Le paiement en ligne n’est pas possible.',ok:'C’est bon, vous pouvez payer en ligne. Nous vérifierons le prix sur votre facture.',btn:'Demander un devis'},
+  en:{ask:'How much did you pay for this TV?',hint:'Price in euros, as shown on your invoice. Online payment up to {m}.',need:'First enter the purchase price of your TV.',over:'Above {m}, this shipment requires a quote. Online payment is not available.',ok:'All good, you can pay online. We will check the price on your invoice.',btn:'Request a quote'},
+  nl:{ask:'Hoeveel hebt u voor deze tv betaald?',hint:'Prijs in euro, zoals op uw factuur. Online betalen tot {m}.',need:'Vul eerst de aankoopprijs van uw tv in.',over:'Boven {m} is een offerte nodig. Online betalen is niet mogelijk.',ok:'In orde, u kunt online betalen. Wij controleren de prijs op uw factuur.',btn:'Offerte aanvragen'},
+  pt:{ask:'Quanto pagou por esta TV?',hint:'Preço em euros, indicado na sua fatura. Pagamento online até {m}.',need:'Indique primeiro o preço de compra da sua TV.',over:'Acima de {m}, este envio é feito sob orçamento. O pagamento online não está disponível.',ok:'Tudo certo, pode pagar online. Vamos verificar o preço na sua fatura.',btn:'Pedir um orçamento'}};
+ const vt=(k,max)=>(VT[L()]||VT.fr)[k].replace('{m}',new Intl.NumberFormat(L()==='en'?'en-US':L(),{style:'currency',currency:'EUR',maximumFractionDigits:0}).format(max||0));
+ const valueBox=document.createElement('div');valueBox.id='catalog-value';valueBox.hidden=true;
+ valueBox.innerHTML='<label for="catalog-value-input"></label><div class="catalog-value-row"><input id="catalog-value-input" type="number" inputmode="decimal" min="1" max="100000" step="0.01" autocomplete="off" aria-describedby="catalog-value-hint catalog-value-msg"><span aria-hidden="true">€</span></div><small id="catalog-value-hint"></small><p id="catalog-value-msg" role="status"></p><button type="button" class="btn btn-primary" hidden></button>';
+ chips.after(valueBox);
+ const valueInput=valueBox.querySelector('input'),valueMsg=valueBox.querySelector('p'),valueBtn=valueBox.querySelector('button');let valueFor='';
+ valueInput.addEventListener('input',e=>{e.stopPropagation();apply();});
+ valueInput.addEventListener('keydown',e=>{if(e.key==='Enter')e.preventDefault();});
+ valueBtn.addEventListener('click',()=>$('quote-link')?.click());
+ function readValue(it){
+  const max=Number(it?.max_purchase_eur)||0;
+  if((it?.id||'')!==valueFor){valueFor=it?.id||'';valueInput.value='';}
+  valueBox.hidden=!max;if(!max)return{};
+  const paid=Number(valueInput.value)>0?Number(valueInput.value):null,over=paid!==null&&paid>max;
+  valueBox.querySelector('label').textContent=vt('ask');valueBox.querySelector('small').textContent=vt('hint',max);
+  valueMsg.textContent=paid===null?'':vt(over?'over':'ok',max);valueMsg.dataset.state=over?'over':'ok';
+  valueInput.setAttribute('aria-invalid',String(over));valueBtn.textContent=vt('btn');valueBtn.hidden=!over;
+  return{paid,over,needsValue:paid===null};
+ }
  function apply(){
-  const it=items.find(i=>i.id===sel.value),note=$('catalog-note');
+  const it=items.find(i=>i.id===sel.value),note=$('catalog-note'),bought=readValue(it);
   chips.querySelectorAll('.catalog-size-chip,.catalog-other-chip').forEach(c=>c.setAttribute('aria-pressed',String(c.dataset.id===sel.value&&sel.value!=='')));
   if(!it){window.JettCatalogFixed=null;document.body.classList.remove('catalog-mode');if(note)note.textContent='';fire();return;}
-  const quoteOnly=it.id==='canape_angle';
+  const quoteOnly=it.id==='canape_angle'||!!bought.over;
   const currentPrice=quoteOnly?null:(destination()==='martinique'?martPrice(it):Number(it.price_eur));
-  window.JettCatalogFixed=quoteOnly?{id:it.id,label:cleanProductName(lab(it)),requiresQuote:true,priceCents:0}:currentPrice==null?null:{id:it.id,label:cleanProductName(lab(it)),priceCents:Math.round(currentPrice*100)};
+  window.JettCatalogFixed=quoteOnly?{id:it.id,label:cleanProductName(lab(it)),requiresQuote:true,priceCents:0,paid:bought.paid||null}:currentPrice==null?null:{id:it.id,label:cleanProductName(lab(it)),priceCents:Math.round(currentPrice*100),paid:bought.paid||null,needsValue:!!bought.needsValue};
   document.body.classList.add('catalog-mode');
   [['weight',it.std_weight_kg],['length',it.std_length_cm],['width',it.std_width_cm],['height',it.std_height_cm]].forEach(([k,v])=>{const el=$(k);if(el)el.value=Number(v);});
   fire();
   if(note)note.textContent=['vetements','accessoires','deco'].includes(it.group_name)?'':cleanProductName(lab(it))+' — '+tx('note').replace('{d}',dims(it));
  }
- window.JettCatalog={fixedText:()=>window.JettCatalogFixed?tx('fixed')+' '+window.JettCatalogFixed.label:'',lineText:()=>window.JettCatalogFixed?tx('line'):''};
+ window.JettCatalog={valueMessage:()=>vt('need'),quoteMessage:()=>{const it=items.find(i=>i.id===sel.value);return it?.max_purchase_eur?vt('over',it.max_purchase_eur):'Cet envoi se fait sur devis : envoyez-nous votre demande.';},askValue:()=>{valueBox.scrollIntoView({behavior:'smooth',block:'center'});valueInput.focus({preventScroll:true});},fixedText:()=>window.JettCatalogFixed?tx('fixed')+' '+window.JettCatalogFixed.label:'',lineText:()=>window.JettCatalogFixed?tx('line'):''};
  const resetToOther=()=>{if(sel.value!==''){sel.value='';apply();}};
  const resetCatalog=()=>{sel.value='';activeGroup='';activeProduct='';window.JettMultiQuote?.clear?.();apply();build();};
  ['weight','length','width','height'].forEach(k=>$(k)?.addEventListener('input',e=>{if(e.isTrusted)resetToOther();}));
  document.querySelectorAll('.preset-btn').forEach(b=>b.addEventListener('click',()=>setTimeout(resetToOther,0)));
  $('shipping-calculator')?.addEventListener('reset',()=>setTimeout(resetCatalog,0));
- window.addEventListener('jett:language',()=>{build();const it=items.find(i=>i.id===sel.value);if(it){if(window.JettCatalogFixed)window.JettCatalogFixed.label=lab(it);const n=$('catalog-note');if(n)n.textContent=['vetements','accessoires','deco'].includes(it.group_name)?'':cleanProductName(lab(it))+' — '+tx('note').replace('{d}',dims(it));}fire();});
+ window.addEventListener('jett:language',()=>{build();const it=items.find(i=>i.id===sel.value);readValue(it);if(it){if(window.JettCatalogFixed)window.JettCatalogFixed.label=lab(it);const n=$('catalog-note');if(n)n.textContent=['vetements','accessoires','deco'].includes(it.group_name)?'':cleanProductName(lab(it))+' — '+tx('note').replace('{d}',dims(it));}fire();});
  fetch(SB+'/rest/v1/catalog_items?select=*&active=eq.true&order=sort',{headers:{apikey:KEY}})
   .then(r=>r.ok?r.json():Promise.reject()).then(rows=>{if(!Array.isArray(rows)||!rows.length)return;items=rows;build();$('catalog-field').hidden=false;})
   .catch(()=>{});
